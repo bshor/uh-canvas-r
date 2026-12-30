@@ -47,6 +47,9 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
   or schedule announcements. Both show a preview first.
 - Examples for setting accommodations and other tasks (`recipes.R`).
 
+Extensively tested, and [issues and pull requests](#testing-issues-and-pull-requests)
+are welcome.
+
 ## Start here
 
 **Read the guide:** [PDF](guide/guide.pdf), or
@@ -150,10 +153,21 @@ Dropbox, OneDrive, or iCloud from copying them, so keep the project in storage U
 approves for student records. Don't put real names or IDs in the other files or in
 GitHub issues.
 
-## Tests
+## Testing, issues, and pull requests
 
-`testthat::test_dir("tests")` checks the arithmetic and the upload safeguards
-with made-up students. It never contacts Canvas.
+This code has been tested extensively: more than 200 automated checks, tens of
+thousands of made-up students, a comparison with the grades of a real course of 590,
+and real grade uploads and announcements in a Canvas development course. Sending real
+messages hasn't been tested yet. Every course is different, so check a few grades by
+hand, and preview before you send.
+
+**Issues and pull requests are welcome.** [Open an
+issue](https://github.com/bshor/uh-canvas-r/issues) if something breaks, gives a wrong
+grade, or isn't clear. Use made-up students in your example, never real names, IDs, or
+grades. The practice course is a good way to show a problem.
+
+To run the checks yourself, use `testthat::test_dir("tests")`. They use made-up students
+and never contact Canvas.
 
 The guide is a [Quarto](https://quarto.org) document. To rebuild it after changing
 `guide/guide.qmd`, run `quarto render guide/guide.qmd` in a terminal (the PDF needs
