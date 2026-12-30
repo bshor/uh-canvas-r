@@ -1515,8 +1515,8 @@ file.</p>
 <p>Get your own copy of the project from <a href="https://github.com/bshor/uh-canvas-r">GitHub</a> with <strong>Use
 this template</strong>, and make the copy <strong>private</strong>. Open
 <code>uh-canvas-r.Rproj</code> in RStudio and run:</p>
-<pre class="r"><code>install.packages(c(&quot;dplyr&quot;, &quot;tibble&quot;, &quot;readr&quot;, &quot;httr&quot;, &quot;keyring&quot;,
-                   &quot;remotes&quot;, &quot;testthat&quot;))
+<pre class="r"><code>install.packages(c(&quot;dplyr&quot;, &quot;tibble&quot;, &quot;readr&quot;, &quot;readxl&quot;, &quot;httr&quot;,
+                   &quot;keyring&quot;, &quot;remotes&quot;, &quot;testthat&quot;))
 remotes::install_github(&quot;daranzolin/rcanvas&quot;)</code></pre>
 </div>
 <div id="get-a-canvas-token" class="section level2">
@@ -1577,6 +1577,199 @@ gradebook &lt;- rcanvas::get_course_gradebook(course$id)</code></pre>
 <p>The first download takes a minute or two for a large class.
 <code>workflow.R</code> shows how to save it and later fetch only what
 changed.</p>
+</div>
+<div id="know-your-ids" class="section level1">
+<h1>Know your IDs</h1>
+<p>Each student has three IDs, and each UH system uses a different one.
+Mixing them up is the easiest way to go wrong.</p>
+<pre class="r"><code>head(students, 3)</code></pre>
+<pre><code>## # A tibble: 3 × 4
+##   user_id student      student_id cougarnet
+##     &lt;int&gt; &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;    
+## 1       1 Student, 001 0000001    cougar001
+## 2       2 Student, 002 0000002    cougar002
+## 3       3 Student, 003 0000003    cougar003</code></pre>
+<table>
+<colgroup>
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Looks like</th>
+<th>In Canvas’s data</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Canvas user ID</strong> (<code>user_id</code>)</td>
+<td>5 or 6 digits</td>
+<td><code>id</code> or <code>user_id</code></td>
+<td>Anything sent to Canvas: grades, messages, extensions</td>
+</tr>
+<tr class="even">
+<td><strong>PeopleSoft ID</strong> (<code>student_id</code>), also
+called the myUH ID</td>
+<td>7 digits</td>
+<td><code>sis_user_id</code></td>
+<td>AccessUH rosters and final grades, <code>excused</code>, extra
+credit</td>
+</tr>
+<tr class="odd">
+<td><strong>CougarNet ID</strong> (<code>cougarnet</code>)</td>
+<td>Letters, often with digits</td>
+<td><code>integration_id</code></td>
+<td>Tools students sign in to with UH email; it’s the part before the
+@</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Match on an ID, never on a name.</strong> Names repeat,
+change, and are spelled differently in different systems.</li>
+<li><strong>Use the <code>students</code> table to translate.</strong>
+If a survey gives you CougarNet IDs, this adds the other two:</li>
+</ul>
+<pre class="r"><code>survey |&gt;
+  mutate(cougarnet = tolower(cougarnet)) |&gt;
+  left_join(mutate(students, cougarnet = tolower(cougarnet)), by = &quot;cougarnet&quot;)</code></pre>
+<ul>
+<li><strong>Keep PeopleSoft IDs as text.</strong> Read as numbers, they
+lose any zeros at the front, and they won’t match the text IDs from
+Canvas. When reading a CSV file, use
+<code>col_types = readr::cols(student_id = &quot;c&quot;)</code>. Excel can drop
+the zeros too.</li>
+<li><strong>Check for students who didn’t match.</strong>
+<code>anti_join(survey, students, by = &quot;cougarnet&quot;)</code> lists them.
+People often mistype their IDs or use a personal email.</li>
+</ul>
+<p>Courses and assignments have more than one number too:</p>
+<ul>
+<li>The <strong>Canvas course ID</strong> in the web address isn’t the
+five-digit <strong>class number</strong> in AccessUH.</li>
+<li>A Canvas quiz has a <strong>quiz ID</strong> and a separate
+<strong>assignment ID</strong>. <code>course.R</code> needs the
+assignment ID. <code>get_assignment_list()</code> shows it in the
+<code>id</code> column.</li>
+</ul>
+<p>All three student IDs identify a real person, so protect them like
+grades.</p>
+</div>
+<div id="add-the-accessuh-roster" class="section level1">
+<h1>Add the AccessUH roster</h1>
+<p>This step is optional. The grading functions need only Canvas. But
+AccessUH has the official enrollment record, and it tells you things
+Canvas doesn’t.</p>
+<div id="download-it" class="section level2">
+<h2>Download it</h2>
+<ol style="list-style-type: decimal">
+<li>Sign in to AccessUH, open <strong>myUH</strong>, and go to
+<strong>Faculty Center</strong>.</li>
+<li>Under <strong>My Schedule</strong>, choose the term, and click the
+<strong>Class Roster</strong> icon next to your class.</li>
+<li>Download the student table with the small spreadsheet icon above it.
+You get an Excel file named like
+<code>PS_SS_CLASS_ROSTER_2027-01-19.xlsx</code>.</li>
+<li>Move the file to the <code>data/</code> folder, which Git
+ignores.</li>
+</ol>
+<p>Download a new copy after the add and drop deadlines, and again
+before final grades. Keep the old copies: they show who was enrolled
+when.</p>
+</div>
+<div id="what-each-source-has" class="section level2">
+<h2>What each source has</h2>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>AccessUH</th>
+<th>Canvas</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Name and PeopleSoft ID</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>Major and college (<code>Program and Plan</code>)</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Class level, such as Freshman (<code>Level</code>)</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr class="even">
+<td>Date enrolled in the class (<code>Enrolled Date</code>)</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Grade basis and credit hours (<code>Grade Basis</code>,
+<code>Units</code>)</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr class="even">
+<td>Students who withdrew (<code>Status Note</code>)</td>
+<td>Yes, marked</td>
+<td>They drop off the active list</td>
+</tr>
+<tr class="odd">
+<td>Canvas user ID and CougarNet ID</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>Scores and submissions</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>Status Note</code> column appears only once someone has
+withdrawn. Withdrawn students matter if you report a D, F, and W rate,
+because Canvas alone would leave them out.</p>
+</div>
+<div id="use-it" class="section level2">
+<h2>Use it</h2>
+<p>The PeopleSoft ID is the only ID in both, so join on that:</p>
+<pre class="r"><code>roster &lt;- readxl::read_excel(&quot;data/PS_SS_CLASS_ROSTER_2027-01-19.xlsx&quot;) |&gt;
+  select(student_id = ID, name = Name, program = `Program and Plan`, level = Level,
+         any_of(c(status = &quot;Status Note&quot;)))
+
+anti_join(students, roster, by = &quot;student_id&quot;)   # in Canvas, not in AccessUH
+anti_join(roster, students, by = &quot;student_id&quot;)   # in AccessUH, not in Canvas
+
+students &lt;- left_join(students, select(roster, student_id, program, level),
+                      by = &quot;student_id&quot;)</code></pre>
+<p>The first list should be empty. The second should hold only students
+who withdrew, or who enrolled in the last day or so and haven’t reached
+Canvas yet. Sort out anyone else before you submit final grades. If the
+join reports that the IDs are different types, add
+<code>mutate(student_id = as.character(student_id))</code> to
+<code>roster</code>.</p>
+<p>You can then compare groups, for example by class level:</p>
+<pre class="r"><code>exams |&gt;
+  left_join(select(students, user_id, level), by = &quot;user_id&quot;) |&gt;
+  filter(!missed) |&gt;
+  summarize(students = n(), median = median(grade, na.rm = TRUE), .by = c(exam, level))</code></pre>
+<p>Don’t share results for very small groups, because they can identify
+a student.</p>
+</div>
 </div>
 <div id="grade-an-exam" class="section level1">
 <h1>Grade an exam</h1>

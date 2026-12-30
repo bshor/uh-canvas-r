@@ -11,7 +11,8 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas). It can:
 
 **New here? Start with the guide:** [PDF](guide/guide.pdf), or
 [HTML](guide/guide.html) (download it and open it in your browser). It takes a
-made-up class from setup to final grades.
+made-up class from setup to final grades. It also explains Canvas, PeopleSoft,
+and CougarNet IDs, and what the AccessUH roster adds.
 
 | File | What it's for |
 |---|---|
@@ -28,7 +29,7 @@ made-up class from setup to final grades.
 2. **Install the packages** (R 4.2 or newer):
 
    ```r
-   install.packages(c("dplyr", "tibble", "readr", "httr", "keyring", "remotes", "testthat"))
+   install.packages(c("dplyr", "tibble", "readr", "readxl", "httr", "keyring", "remotes", "testthat"))
    remotes::install_github("daranzolin/rcanvas")
    ```
 

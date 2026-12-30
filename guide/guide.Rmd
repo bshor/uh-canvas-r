@@ -34,8 +34,8 @@ Get your own copy of the project from
 make the copy **private**. Open `uh-canvas-r.Rproj` in RStudio and run:
 
 ```{r, eval=FALSE}
-install.packages(c("dplyr", "tibble", "readr", "httr", "keyring",
-                   "remotes", "testthat"))
+install.packages(c("dplyr", "tibble", "readr", "readxl", "httr",
+                   "keyring", "remotes", "testthat"))
 remotes::install_github("daranzolin/rcanvas")
 ```
 
@@ -105,7 +105,8 @@ how to save it and later fetch only what changed.
 set.seed(2305)
 n <- 200
 students <- tibble(user_id = 1:n, student = sprintf("Student, %03d", 1:n),
-                   student_id = sprintf("%07d", 1:n))
+                   student_id = sprintf("%07d", 1:n),
+                   cougarnet = sprintf("cougar%03d", 1:n))
 ability <- rnorm(n, 0.68, 0.12)
 exam_scores <- function(id, day) tibble(
   user_id = 1:n, assignment_id = id,
@@ -127,6 +128,112 @@ gradebook <- bind_rows(
          workflow_state = if_else(none, "unsubmitted", "graded"),
          grade_matches_current_submission = TRUE)
 ```
+
+# Know your IDs
+
+Each student has three IDs, and each UH system uses a different one. Mixing them
+up is the easiest way to go wrong.
+
+```{r}
+head(students, 3)
+```
+
+| ID | Looks like | In Canvas's data | Use it for |
+|---|---|---|---|
+| **Canvas user ID** (`user_id`) | 5 or 6 digits | `id` or `user_id` | Anything sent to Canvas: grades, messages, extensions |
+| **PeopleSoft ID** (`student_id`), also called the myUH ID | 7 digits | `sis_user_id` | AccessUH rosters and final grades, `excused`, extra credit |
+| **CougarNet ID** (`cougarnet`) | Letters, often with digits | `integration_id` | Tools students sign in to with UH email; it's the part before the @ |
+
+- **Match on an ID, never on a name.** Names repeat, change, and are spelled
+  differently in different systems.
+- **Use the `students` table to translate.** If a survey gives you CougarNet IDs,
+  this adds the other two:
+
+```{r, eval=FALSE}
+survey |>
+  mutate(cougarnet = tolower(cougarnet)) |>
+  left_join(mutate(students, cougarnet = tolower(cougarnet)), by = "cougarnet")
+```
+
+- **Keep PeopleSoft IDs as text.** Read as numbers, they lose any zeros at the
+  front, and they won't match the text IDs from Canvas. When reading a CSV file,
+  use `col_types = readr::cols(student_id = "c")`. Excel can drop the zeros too.
+- **Check for students who didn't match.** `anti_join(survey, students, by =
+  "cougarnet")` lists them. People often mistype their IDs or use a personal email.
+
+Courses and assignments have more than one number too:
+
+- The **Canvas course ID** in the web address isn't the five-digit **class number**
+  in AccessUH.
+- A Canvas quiz has a **quiz ID** and a separate **assignment ID**. `course.R`
+  needs the assignment ID. `get_assignment_list()` shows it in the `id` column.
+
+All three student IDs identify a real person, so protect them like grades.
+
+# Add the AccessUH roster
+
+This step is optional. The grading functions need only Canvas. But AccessUH has the
+official enrollment record, and it tells you things Canvas doesn't.
+
+## Download it
+
+1. Sign in to AccessUH, open **myUH**, and go to **Faculty Center**.
+2. Under **My Schedule**, choose the term, and click the **Class Roster** icon next
+   to your class.
+3. Download the student table with the small spreadsheet icon above it. You get an
+   Excel file named like `PS_SS_CLASS_ROSTER_2027-01-19.xlsx`.
+4. Move the file to the `data/` folder, which Git ignores.
+
+Download a new copy after the add and drop deadlines, and again before final
+grades. Keep the old copies: they show who was enrolled when.
+
+## What each source has
+
+| | AccessUH | Canvas |
+|---|---|---|
+| Name and PeopleSoft ID | Yes | Yes |
+| Major and college (`Program and Plan`) | Yes | No |
+| Class level, such as Freshman (`Level`) | Yes | No |
+| Date enrolled in the class (`Enrolled Date`) | Yes | No |
+| Grade basis and credit hours (`Grade Basis`, `Units`) | Yes | No |
+| Students who withdrew (`Status Note`) | Yes, marked | They drop off the active list |
+| Canvas user ID and CougarNet ID | No | Yes |
+| Scores and submissions | No | Yes |
+
+The `Status Note` column appears only once someone has withdrawn. Withdrawn students
+matter if you report a D, F, and W rate, because Canvas alone would leave them out.
+
+## Use it
+
+The PeopleSoft ID is the only ID in both, so join on that:
+
+```{r, eval=FALSE}
+roster <- readxl::read_excel("data/PS_SS_CLASS_ROSTER_2027-01-19.xlsx") |>
+  select(student_id = ID, name = Name, program = `Program and Plan`, level = Level,
+         any_of(c(status = "Status Note")))
+
+anti_join(students, roster, by = "student_id")   # in Canvas, not in AccessUH
+anti_join(roster, students, by = "student_id")   # in AccessUH, not in Canvas
+
+students <- left_join(students, select(roster, student_id, program, level),
+                      by = "student_id")
+```
+
+The first list should be empty. The second should hold only students who withdrew,
+or who enrolled in the last day or so and haven't reached Canvas yet. Sort out
+anyone else before you submit final grades. If the join reports that the IDs are
+different types, add `mutate(student_id = as.character(student_id))` to `roster`.
+
+You can then compare groups, for example by class level:
+
+```{r, eval=FALSE}
+exams |>
+  left_join(select(students, user_id, level), by = "user_id") |>
+  filter(!missed) |>
+  summarize(students = n(), median = median(grade, na.rm = TRUE), .by = c(exam, level))
+```
+
+Don't share results for very small groups, because they can identify a student.
 
 # Grade an exam
 

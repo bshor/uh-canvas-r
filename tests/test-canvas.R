@@ -131,9 +131,11 @@ test_that("settings that can't be right are refused", {
 
 test_that("the roster drops blank IDs and refuses repeated ones", {
   roster <- tibble(id = 1:3, sortable_name = c("A, A", "B, B", "Student, Test"),
-                   sis_user_id = c("0000001", "0000002", NA))
+                   sis_user_id = c("0000001", "0000002", NA),
+                   integration_id = c("aa1", "bb2", NA))
   local_mocked_bindings(get_course_items = function(...) roster, .package = "rcanvas")
   expect_equal(quiet(get_students(1))$student_id, c("0000001", "0000002"))
+  expect_equal(quiet(get_students(1))$cougarnet, c("aa1", "bb2"))
   roster$sis_user_id[2] <- "0000001"
   expect_error(quiet(get_students(1)), "share an ID")
 })

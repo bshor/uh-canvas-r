@@ -15,10 +15,12 @@ connect_canvas <- function(domain = "https://canvas.uh.edu") {
   rcanvas::set_canvas_token(token)
 }
 
-# One row per student. user_id is Canvas's ID; student_id is the PeopleSoft ID.
+# One row per student. user_id is Canvas's own ID, student_id is the PeopleSoft ID,
+# and cougarnet is the CougarNet login. The guide explains which to use when.
 get_students <- function(course_id) {
   everyone <- rcanvas::get_course_items(course_id, "students") |>
-    distinct(user_id = id, student = sortable_name, student_id = sis_user_id)
+    distinct(user_id = id, student = sortable_name, student_id = sis_user_id,
+             cougarnet = integration_id)
   students <- filter(everyone, !is.na(student_id), student_id != "")
   if (anyDuplicated(students$user_id) || anyDuplicated(students$student_id))
     stop("Two students share an ID. Check the roster in Canvas.")
