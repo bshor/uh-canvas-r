@@ -326,3 +326,66 @@ test_that("an upload Canvas doesn't confirm is an error", {
   expect_error(send(\(sent) mutate(sent[1, ], verified = TRUE)), "didn't confirm")
   expect_error(send(\(sent) NULL), "didn't confirm")
 })
+
+# Messages in a pretend course: students 1 to 3, a TA (8), and a dropped student (5).
+# `drop` is someone Canvas leaves out of a thread.
+try_message <- function(user_id = 1:2, ..., subject = "Hi", body = "Hello", drop = NULL) {
+  sent <- list()
+  local_mocked_bindings(
+    get_course_items = function(...) tibble(
+      user_id = c(1:3, 8, 5), user.name = c("Ann", "Bo", "Cy", "Tia", "Di"),
+      role = c(rep("StudentEnrollment", 3), "TaEnrollment", "StudentEnrollment"),
+      enrollment_state = c(rep("active", 4), "inactive")),
+    create_conversation = function(recipient_ids, subject, body, course_id,
+                                   group_conversation) {
+      sent[[length(sent) + 1]] <<- list(ids = recipient_ids, group = group_conversation)
+      threads <- if (group_conversation) list(recipient_ids) else as.list(recipient_ids)
+      lapply(threads, \(ids) list(participants = lapply(setdiff(ids, drop), \(i) list(id = i))))
+    },
+    .package = "rcanvas"
+  )
+  to <- quiet(send_message(1, user_id, subject, body, ...))
+  list(to = to, sent = sent)
+}
+
+test_that("send_message previews, then writes to each student separately", {
+  preview <- try_message()
+  expect_equal(preview$to$name, c("Ann", "Bo"))
+  expect_length(preview$sent, 0)
+  expect_equal(try_message(dry_run = FALSE)$sent, list(list(ids = 1:2, group = FALSE)))
+  # With a TA, two students are never in the same thread.
+  shared <- try_message(copy = 8, dry_run = FALSE)$sent
+  expect_equal(lapply(shared, `[[`, "ids"), list(c(1, 8), c(2, 8)))
+  expect_true(all(vapply(shared, `[[`, TRUE, "group")))
+})
+
+test_that("send_message refuses the wrong people and reports anyone left out", {
+  expect_error(try_message(99), "Not active students")
+  expect_error(try_message(5), "Not active students")
+  expect_error(try_message(8), "Not active students")
+  expect_error(try_message(1, copy = 2), "only for teachers and TAs")
+  expect_error(try_message(c(1, 1)), "repeated")
+  expect_error(try_message(integer()), "empty")
+  expect_error(try_message(1:101), "over 100")
+  expect_error(try_message(body = " "), "one message")
+  expect_error(try_message(dry_run = 0), "TRUE or FALSE")
+  expect_error(try_message(dry_run = FALSE, drop = 2), "confirm the message to: 2")
+  expect_error(try_message(copy = 8, dry_run = FALSE, drop = 8), "message to: 1, 2")
+})
+
+test_that("post_announcement previews, then posts or schedules", {
+  posted <- NULL
+  local_mocked_bindings(create_announcement = function(course_id, title, message, published,
+                                                       delayed_post_at) {
+    posted <<- list(published = published, at = delayed_post_at)
+  }, .package = "rcanvas")
+  quiet(post_announcement(1, "Hi", "<p>Hello</p>"))
+  expect_null(posted)
+  quiet(post_announcement(1, "Hi", "<p>Hello</p>", dry_run = FALSE))
+  expect_equal(posted, list(published = TRUE, at = NULL))
+  quiet(post_announcement(1, "Hi", "Hello", post_at = "2099-07-01 09:00", dry_run = FALSE))
+  expect_equal(posted$at, "2099-07-01T14:00:00Z")          # 9 a.m. in Houston
+  expect_error(post_announcement(1, "Hi", "Hello", post_at = "2020-01-01 09:00"), "future")
+  expect_error(post_announcement(1, "Hi", "Hello", post_at = "July 1"), "future")
+  expect_error(post_announcement(1, "", "Hello"), "one title")
+})

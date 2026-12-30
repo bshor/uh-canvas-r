@@ -12,26 +12,13 @@ rcanvas::get_course_quizzes(course_id)
 students <- get_students(course_id)
 filter(students, grepl("^Smith", student))
 
-# ---- Messages ----
+# ---- Messages and announcements ----
 rcanvas::get_conversations(course_id = course_id)
 
-# WRITES: one shared thread with a student and a TA. Canvas sometimes drops a
-# recipient, so rcanvas re-checks for about a minute and repairs the thread.
-# rcanvas::create_conversation(
-#   c(111, 222), subject = "Makeup exam", body = "You're all set for Friday.",
-#   course_id = course_id, group_conversation = TRUE
-# )
-
-# WRITES: the same message to several students, each in a private thread.
-# rcanvas::create_conversation(
-#   c(111, 333), subject = "Great work", body = "Congratulations on Exam 1.",
-#   course_id = course_id
-# )
-
-# ---- Announcements ----
-# WRITES: saved as an unpublished draft. Use published = TRUE to post it.
-# rcanvas::create_announcement(course_id, "Exam 1 grades",
-#                              "<p>Grades are posted.</p>", published = FALSE)
+# These two only show a preview. Add dry_run = FALSE to send.
+# `copy` adds a TA to the student's thread.
+send_message(course_id, 111, "Makeup exam", "You're all set for Friday.", copy = 222)
+post_announcement(course_id, "Exam 1 grades", "<p>Grades are posted.</p>")
 
 # ---- Accommodations ----
 # WRITES: 30 extra minutes and one extra attempt on a Classic Quiz.

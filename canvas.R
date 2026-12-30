@@ -359,3 +359,87 @@ write_letters <- function(final, file) {
        "A PeopleSoft ID is blank or repeated.")
   readr::write_csv(select(final, student_id, letter), file, col_names = FALSE)
 }
+
+# ---- Write to students ------------------------------------------------------
+
+# Sends a Canvas Inbox message. By default it only shows who would get it; add
+# dry_run = FALSE to send. Each student gets a separate thread, so students never
+# see each other. Anyone in `copy`, such as a TA, joins every student's thread.
+send_message <- function(course_id, user_id, subject, body, copy = NULL, dry_run = TRUE) {
+  need(isTRUE(dry_run) || isFALSE(dry_run), "dry_run must be TRUE or FALSE.")
+  need(is.character(subject) && length(subject) == 1 && no_blanks(subject) &&
+         nchar(subject) <= 255, "Give one subject, up to 255 characters.")
+  need(is.character(body) && length(body) == 1 && no_blanks(body), "Give one message.")
+  need(length(user_id) > 0 && !anyNA(user_id) && !anyDuplicated(user_id),
+       "user_id is empty, or has a missing or repeated ID.")
+  need(length(user_id) <= 100,
+       "That's over 100 students. Use post_announcement() to reach a whole class.")
+
+  people <- rcanvas::get_course_items(course_id, "enrollments") |>
+    filter(enrollment_state == "active") |>
+    distinct(user_id, name = user.name, student = role == "StudentEnrollment")
+  unknown <- setdiff(user_id, people$user_id[people$student])
+  need(length(unknown) == 0, paste("Not active students in this course:", toString(unknown)))
+  not_staff <- setdiff(copy, people$user_id[!people$student])
+  not_staff <- union(not_staff, intersect(copy, people$user_id[people$student]))
+  need(length(not_staff) == 0,
+       paste("copy is only for teachers and TAs in this course, not:", toString(not_staff)))
+
+  to <- tibble(user_id) |> left_join(filter(people, student), by = "user_id") |>
+    select(user_id, name)
+  staff <- unique(people$name[people$user_id %in% copy])
+  message("To ", nrow(to), " students, in separate threads",
+          if (length(copy) > 0) paste0(", each with ", toString(staff)), ".\n",
+          "Subject: ", subject, "\n\n", body, "\n")
+  if (dry_run) {
+    message("Nothing sent. Add dry_run = FALSE to send.")
+    return(to)
+  }
+
+  send <- function(ids, group) rcanvas::create_conversation(
+    ids, subject = subject, body = body, course_id = course_id, group_conversation = group)
+  reached <- function(threads)
+    unlist(lapply(threads, function(t) vapply(t$participants, \(p) as.character(p$id), "")))
+  if (length(copy) == 0) {
+    failed <- setdiff(as.character(user_id), reached(send(user_id, FALSE)))
+  } else {
+    # Canvas can drop someone from a shared thread, so rcanvas checks each for a minute.
+    ok <- vapply(user_id, function(id) tryCatch(
+      all(as.character(c(id, copy)) %in% reached(send(c(id, copy), TRUE))),
+      error = function(e) { message(id, ": ", conditionMessage(e)); FALSE }), TRUE)
+    failed <- user_id[!ok]
+  }
+  if (length(failed) > 0)
+    stop("Couldn't confirm the message to: ", toString(failed), ". It may still have been ",
+         "sent, and the others were. Check your Canvas Inbox before you send again.")
+  message("Sent. Canvas shows everyone in their threads.")
+  to
+}
+
+# Posts an announcement to the whole class. By default it only shows it; add
+# dry_run = FALSE to post. Canvas has no draft announcements, so it goes out at once
+# unless you give a later time in `post_at`, such as "2027-03-01 09:00".
+post_announcement <- function(course_id, title, html, post_at = NULL, dry_run = TRUE,
+                              timezone = "America/Chicago") {
+  need(isTRUE(dry_run) || isFALSE(dry_run), "dry_run must be TRUE or FALSE.")
+  need(is.character(title) && length(title) == 1 && no_blanks(title) &&
+         is.character(html) && length(html) == 1 && no_blanks(html),
+       "Give one title and one message.")
+  when <- "now"
+  if (!is.null(post_at)) {
+    time <- as.POSIXct(post_at, timezone, "%Y-%m-%d %H:%M")
+    need(length(time) == 1 && !is.na(time) && time > Sys.time(),
+         "Write post_at as a future time, like \"2027-03-01 09:00\".")
+    when <- format(time, "%A, %B %d, %Y at %H:%M %Z")
+    post_at <- format(time, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  }
+  message("To everyone in course ", course_id, ", ", when, ".\nTitle: ", title, "\n\n",
+          html, "\n")
+  if (dry_run) {
+    message("Nothing posted. Add dry_run = FALSE to post.")
+  } else {
+    rcanvas::create_announcement(course_id, title, html, published = TRUE,
+                                 delayed_post_at = post_at)
+  }
+  invisible()
+}

@@ -2092,18 +2092,65 @@ grades to a file of PeopleSoft IDs and letters:</p>
 <pre class="r"><code>upload_grades(course$id, 1011, final$user_id, final$final)   # preview only
 write_letters(final, file.path(course$folder, &quot;letters.csv&quot;))</code></pre>
 </div>
+<div id="send-messages-and-announcements" class="section level1">
+<h1>Send messages and announcements</h1>
+<p>Both functions work like the grade upload: they show you a preview,
+and nothing goes out until you add <code>dry_run = FALSE</code>.
+<strong>You can’t take a message back,</strong> so read the preview
+first.</p>
+<div id="message-some-students" class="section level2">
+<h2>Message some students</h2>
+<p><code>send_message()</code> writes to students through the Canvas
+Inbox. Suppose you want to reach everyone who has no Exam 2 grade yet.
+Find them first, and check the list. It can also include students whose
+exam is excused or waiting to be graded:</p>
+<pre class="r"><code>no_exam2 &lt;- filter(exams, exam == &quot;Exam 2&quot;, is.na(grade))
+no_exam2 |&gt; select(user_id, student, exam, grade)</code></pre>
+<pre><code>## # A tibble: 1 × 4
+##   user_id student      exam   grade
+##     &lt;int&gt; &lt;chr&gt;        &lt;chr&gt;  &lt;dbl&gt;
+## 1       9 Student, 009 Exam 2    NA</code></pre>
+<p>Then preview the message, which lists each recipient by name:</p>
+<pre class="r"><code>send_message(course$id, no_exam2$user_id,
+             subject = &quot;Exam 2 makeup&quot;,
+             body = &quot;I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?&quot;)</code></pre>
+<p>If the names and the text are right, run it again with
+<code>dry_run = FALSE</code>.</p>
+<ul>
+<li><strong>Each student gets a separate thread,</strong> so students
+never see each other’s names. Everyone gets the same text, so don’t put
+one student’s grade in it.</li>
+<li><strong>To include a TA,</strong> add their Canvas user ID, such as
+<code>copy = 222</code>. They join each student’s thread, and everyone
+in a thread sees the replies. Canvas sometimes drops someone from a
+shared thread, so each one is checked for about a minute and repaired if
+needed.</li>
+<li><strong>If you’ve written to a student before,</strong> Canvas may
+add the message to your existing thread, under its old subject.</li>
+<li><strong>It stops at 100 students.</strong> Use an announcement for
+the whole class.</li>
+</ul>
+</div>
+<div id="post-an-announcement" class="section level2">
+<h2>Post an announcement</h2>
+<p><code>post_announcement()</code> reaches everyone in the course. The
+text is HTML, so put each paragraph between <code>&lt;p&gt;</code> and
+<code>&lt;/p&gt;</code>:</p>
+<pre class="r"><code>post_announcement(course$id, &quot;Exam 2 grades&quot;,
+                  &quot;&lt;p&gt;Exam 2 grades are posted.&lt;/p&gt;&lt;p&gt;The median was 81.&lt;/p&gt;&quot;)</code></pre>
+<p><strong>Canvas has no draft announcements.</strong> With
+<code>dry_run = FALSE</code>, it’s posted at once, and students may be
+notified. To schedule it instead, add a Houston time, such as
+<code>post_at = &quot;2027-04-01 09:00&quot;</code>. You can then check, edit, or
+delete it in Canvas before it goes out.</p>
+</div>
+</div>
 <div id="do-more-with-rcanvas" class="section level1">
 <h1>Do more with rcanvas</h1>
-<p><code>recipes.R</code> has short examples you can adapt. Those marked
-WRITES are commented out, because <strong>they have no preview and act
-as soon as you run them.</strong> For instance, this messages a student
-and a TA in one shared thread:</p>
-<pre class="r"><code>rcanvas::create_conversation(
-  c(111, 222), subject = &quot;Makeup exam&quot;, body = &quot;You&#39;re all set for Friday.&quot;,
-  course_id = course$id, group_conversation = TRUE
-)</code></pre>
-<p>Other examples cover announcements, extra time on quizzes, individual
-due dates, and calling the Canvas API directly. The <a href="https://daranzolin.github.io/rcanvas/articles/rcanvas-tour.html">rcanvas
+<p><code>recipes.R</code> has short examples you can adapt, including
+extra time on quizzes, individual due dates, and calling the Canvas API
+directly. Those marked WRITES are commented out, because <strong>they
+have no preview and act as soon as you run them.</strong> The <a href="https://daranzolin.github.io/rcanvas/articles/rcanvas-tour.html">rcanvas
 tour</a> goes further.</p>
 </div>
 <div id="when-something-goes-wrong" class="section level1">
@@ -2184,6 +2231,16 @@ or ungraded in Canvas.</td>
 <td>“curve_rule must”</td>
 <td>Your <code>curve_rule</code> has to be a function that returns one
 number for each score.</td>
+</tr>
+<tr class="even">
+<td>“Not active students”</td>
+<td>An ID isn’t an active student in this course. Use
+<code>user_id</code>, not the PeopleSoft ID.</td>
+</tr>
+<tr class="odd">
+<td>“Couldn’t confirm the message”</td>
+<td>Look in your Canvas Inbox before sending again, so nobody gets it
+twice.</td>
 </tr>
 <tr class="even">
 <td>“add up to 1”</td>

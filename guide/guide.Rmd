@@ -477,21 +477,63 @@ upload_grades(course$id, 1011, final$user_id, final$final)   # preview only
 write_letters(final, file.path(course$folder, "letters.csv"))
 ```
 
-# Do more with rcanvas
+# Send messages and announcements
 
-`recipes.R` has short examples you can adapt. Those marked WRITES are commented
-out, because **they have no preview and act as soon as you run them.** For instance, this messages a
-student and a TA in one shared thread:
+Both functions work like the grade upload: they show you a preview, and nothing goes
+out until you add `dry_run = FALSE`. **You can't take a message back,** so read the
+preview first.
 
-```{r, eval=FALSE}
-rcanvas::create_conversation(
-  c(111, 222), subject = "Makeup exam", body = "You're all set for Friday.",
-  course_id = course$id, group_conversation = TRUE
-)
+## Message some students
+
+`send_message()` writes to students through the Canvas Inbox. Suppose you want to
+reach everyone who has no Exam 2 grade yet. Find them first, and check the list. It
+can also include students whose exam is excused or waiting to be graded:
+
+```{r}
+no_exam2 <- filter(exams, exam == "Exam 2", is.na(grade))
+no_exam2 |> select(user_id, student, exam, grade)
 ```
 
-Other examples cover announcements, extra time on quizzes, individual due dates,
-and calling the Canvas API directly. The
+Then preview the message, which lists each recipient by name:
+
+```{r, eval=FALSE}
+send_message(course$id, no_exam2$user_id,
+             subject = "Exam 2 makeup",
+             body = "I don't have an Exam 2 score for you yet. Do you need a makeup?")
+```
+
+If the names and the text are right, run it again with `dry_run = FALSE`.
+
+- **Each student gets a separate thread,** so students never see each other's names.
+  Everyone gets the same text, so don't put one student's grade in it.
+- **To include a TA,** add their Canvas user ID, such as `copy = 222`. They join each
+  student's thread, and everyone in a thread sees the replies. Canvas sometimes drops
+  someone from a shared thread, so each one is checked for about a minute and
+  repaired if needed.
+- **If you've written to a student before,** Canvas may add the message to your
+  existing thread, under its old subject.
+- **It stops at 100 students.** Use an announcement for the whole class.
+
+## Post an announcement
+
+`post_announcement()` reaches everyone in the course. The text is HTML, so put each
+paragraph between `<p>` and `</p>`:
+
+```{r, eval=FALSE}
+post_announcement(course$id, "Exam 2 grades",
+                  "<p>Exam 2 grades are posted.</p><p>The median was 81.</p>")
+```
+
+**Canvas has no draft announcements.** With `dry_run = FALSE`, it's posted at once,
+and students may be notified. To schedule it instead, add a Houston time, such as
+`post_at = "2027-04-01 09:00"`. You can then check, edit, or delete it in Canvas
+before it goes out.
+
+# Do more with rcanvas
+
+`recipes.R` has short examples you can adapt, including extra time on quizzes,
+individual due dates, and calling the Canvas API directly. Those marked WRITES are
+commented out, because **they have no preview and act as soon as you run them.** The
 [rcanvas tour](https://daranzolin.github.io/rcanvas/articles/rcanvas-tour.html)
 goes further.
 
@@ -512,6 +554,8 @@ goes further.
 | "closed column" | Add `closed` to `exams` and `other_work`, as in `course-example.R`. |
 | A final grade is `NA` | Some work is blank and not marked `closed`, or is excused or ungraded in Canvas. |
 | "curve_rule must" | Your `curve_rule` has to be a function that returns one number for each score. |
+| "Not active students" | An ID isn't an active student in this course. Use `user_id`, not the PeopleSoft ID. |
+| "Couldn't confirm the message" | Look in your Canvas Inbox before sending again, so nobody gets it twice. |
 | "add up to 1" | Check `exam_weights`, `exam_share`, and the `other_work` shares. |
 | Every grade is `NA` | Nobody has a score yet, or an assignment ID in `course.R` is wrong. |
 

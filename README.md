@@ -30,8 +30,9 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 - Write a file of PeopleSoft IDs and letter grades.
 
 **Beyond grades**
-- Examples for messaging students, posting announcements, and setting
-  accommodations (`recipes.R`).
+- Message chosen students in private threads, with a TA copied if you like, and post
+  or schedule announcements. Both show a preview first.
+- Examples for setting accommodations and other tasks (`recipes.R`).
 
 ## Start here
 
@@ -109,7 +110,10 @@ Compare a few students against your own arithmetic before you rely on it.
   the problem stay in Canvas, so check the Gradebook.
 - Students see new grades when you post them, in the Gradebook or with
   `rcanvas::post_grades()`.
-- **`recipes.R` has no preview.** Examples marked WRITES are commented out, and
+- `send_message()` and `post_announcement()` also show a preview until you add
+  `dry_run = FALSE`. Messages can't be taken back, and Canvas has no draft
+  announcements.
+- **The rest of `recipes.R` has no preview.** Examples marked WRITES are commented out, and
   act as soon as you run them.
 
 ## Student privacy

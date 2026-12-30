@@ -54,3 +54,11 @@ filter(final, is.na(final))   # must be empty before you send anything
 
 upload_grades(course$id, 1011, final$user_id, final$final)   # preview; send as in step 3
 write_letters(final, file.path(course$folder, "letters.csv"))
+
+# ---- Write to students (any time) ----
+
+# For example, everyone with no Exam 2 grade yet. Both of these are previews.
+no_exam2 <- filter(exams, exam == "Exam 2", is.na(grade))
+send_message(course$id, no_exam2$user_id, "Exam 2 makeup",
+             "I don't have an Exam 2 score for you yet. Do you need a makeup?")
+post_announcement(course$id, "Exam 2 grades", "<p>Exam 2 grades are posted.</p>")
