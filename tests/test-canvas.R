@@ -9,11 +9,15 @@ course$exams$curve <- 0.2
 course$exams$plus <- 0.05
 course$exams$closed <- TRUE
 course$curve_unexcused_makeups <- FALSE     # the stricter rule; TRUE is tested below
-course$other_work$closed <- TRUE
+course$exam_share <- 0.9
+course$other_work <- tibble(work = "Syllabus quiz", assignment = "Syllabus quiz", max = 20,
+                            closed = TRUE)
+course$work_shares <- tibble(work = "Syllabus quiz", share = 0.1, drop = 0)
 students <- tibble(user_id = 1:3, student = c("A, A", "B, B", "C, C"),
                    student_id = c("0000001", "0000002", "0000003"))
+titles <- c("Exam 1", "Exam 2", "Exam 3", "Syllabus quiz", "Quiz 1", "Quiz 2", "Quiz 3")
 work <- function(user_id, assignment_id, score, day)
-  tibble(user_id, assignment_id, score,
+  tibble(user_id, assignment_id, assignment_name = titles[assignment_id - 1000], score,
          submitted_at = if_else(is.na(score), NA, paste0(day, "T18:00:00Z")),
          workflow_state = if_else(is.na(score), "unsubmitted", "graded"),
          excused = NA, grade_matches_current_submission = TRUE)
@@ -149,6 +153,15 @@ test_that("final grades use the scores and settings passed in", {
   expect_lt(grade_course(students, gradebook, course)$final[1], before)
 })
 
+test_that("assignments are found by name", {
+  expect_message(grade_exams(students, filter(gradebook, assignment_id != 1003), course),
+                 "Not in the gradebook yet: Exam 3")
+  spaces <- mutate(gradebook, assignment_name = paste0(assignment_name, " "))
+  expect_equal(grade_course(students, spaces, course), grade_course(students, gradebook, course))
+  same <- mutate(gradebook, assignment_name = sub("Exam 3", "Exam 2", assignment_name))
+  expect_error(grade_exams(students, same, course), "More than one assignment in Canvas")
+})
+
 test_that("repeated records and unreadable dates are refused", {
   expect_error(grade_exams(students, bind_rows(gradebook, gradebook[1, ]), course), "repeats")
   expect_error(grade_exams(students, change(1, 1001, submitted_at = "Feb 18"), course), "time")
@@ -174,7 +187,7 @@ test_that("settings that can't be right are refused", {
   refuse("above 0", exams = mutate(course$exams, max = 0))
   refuse("last_day", exams = mutate(course$exams, last_day = "2/18/2027"))
   refuse("closed", exams = select(course$exams, -closed))
-  refuse("listed twice", exams = mutate(course$exams, assignment_id = 1001))
+  refuse("listed twice", exams = mutate(course$exams, exam = "Exam 1"))
   refuse("timezone", timezone = "Houston")
   refuse("isn't in the exams", excused = tibble(student_id = "0000001", exam = "Exam 9"))
   refuse("twice", excused = tibble(student_id = "0000001", exam = "Exam 1", note = 1:2))
@@ -219,7 +232,7 @@ test_that("missing work is a zero only once it's closed", {
 
 test_that("max must match Canvas", {
   attr(gradebook, "canvas_assignments") <-
-    tibble(id = 1001:1004, name = "Work", points_possible = c(50, 50, 50, 20))
+    tibble(id = 1001:1004, name = titles[1:4], points_possible = c(50, 50, 50, 20))
   expect_no_error(grade_course(students, gradebook, course))
   course$exams$max[1] <- 100
   expect_error(grade_course(students, gradebook, course), "points possible")
@@ -258,7 +271,8 @@ in_canvas <- tibble(user_id = 1:3, assignment_id = 9, score = c(80, 70, NA), exc
                     posted_at = NA_character_)
 
 # Uploads to that column. `reply` is what rcanvas reports back after sending.
-try_upload <- function(user_id = 1:3, grade = c(80, 75, 90), ..., col = column,
+record <- tempfile("uploads")
+try_upload <- function(user_id = 1:3, grade = c(80, 75, 90), ..., col = column, to = 9,
                        existing = in_canvas, reply = \(sent) mutate(sent, verified = TRUE)) {
   sent <- NULL
   local_mocked_bindings(
@@ -270,7 +284,7 @@ try_upload <- function(user_id = 1:3, grade = c(80, 75, 90), ..., col = column,
     },
     .package = "rcanvas"
   )
-  plan <- quiet(upload_grades(1, 9, user_id, grade, ...))
+  plan <- quiet(upload_grades(1, to, user_id, grade, record = record, ...))
   list(plan = plan, sent = sent)
 }
 
@@ -300,6 +314,13 @@ test_that("upload_grades refuses the wrong kind of column", {
   expect_error(try_upload(col = mutate(column, omit_from_final_grade = FALSE)),
                "Do not count")
   expect_error(try_upload(col = mutate(column, id = 8)), "No assignment")
+})
+
+test_that("a column can be given by name", {
+  expect_equal(try_upload(to = "Exam 1 curved")$plan, try_upload()$plan)
+  expect_error(try_upload(to = "Exam 1"), "No assignment")
+  expect_error(try_upload(to = "Exam 1 curved", col = bind_rows(column, mutate(column, id = 10))),
+               "More than one")
 })
 
 test_that("upload_grades refuses bad IDs and grades", {
@@ -364,6 +385,8 @@ test_that("send_message refuses the wrong people and reports anyone left out", {
   expect_error(try_message(5), "Not active students")
   expect_error(try_message(8), "Not active students")
   expect_error(try_message(1, copy = 2), "only for teachers and TAs")
+  expect_error(try_message(1, copy = "Tina"), "Not one teacher or TA")
+  expect_equal(try_message(1, copy = "Tia", dry_run = FALSE)$sent[[1]]$ids, c(1, 8))
   expect_error(try_message(c(1, 1)), "repeated")
   expect_error(try_message(integer()), "empty")
   expect_error(try_message(1:101), "over 100")
@@ -388,4 +411,139 @@ test_that("post_announcement previews, then posts or schedules", {
   expect_error(post_announcement(1, "Hi", "Hello", post_at = "2020-01-01 09:00"), "future")
   expect_error(post_announcement(1, "Hi", "Hello", post_at = "July 1"), "future")
   expect_error(post_announcement(1, "", "Hello"), "one title")
+})
+
+# Three quizzes worth 15% together, with the lowest dropped, and the syllabus quiz 5%.
+with_quizzes <- course
+with_quizzes$exam_share <- 0.8
+with_quizzes$other_work <- tibble(work = c("Syllabus quiz", rep("Quizzes", 3)),
+                                  assignment = titles[4:7], max = c(20, 10, 10, 10),
+                                  closed = TRUE)
+with_quizzes$work_shares <- tibble(work = c("Syllabus quiz", "Quizzes"), share = c(0.05, 0.15),
+                                   drop = c(0, 1))
+quiz_book <- bind_rows(gradebook, work(1:3, 1005, c(10, 6, NA), "2027-02-01"),
+                       work(1:3, 1006, c(8, 6, NA), "2027-03-01"),
+                       work(1:3, 1007, c(2, 9, 10), "2027-04-01"))
+
+test_that("quizzes are averaged with the lowest dropped", {
+  final <- quiet(grade_course(students, quiz_book, with_quizzes))
+  expect_equal(final$other, c(5 + 15 * 0.9, 2.5 + 15 * 0.75, 0 + 15 * 0.5))
+  # An excused quiz is left out: 10 and 2 remain, and the 2 is dropped.
+  excused <- mutate(quiz_book, excused = user_id == 1 & assignment_id == 1006)
+  expect_equal(quiet(grade_course(students, excused, with_quizzes))$other[1], 5 + 15)
+  # An open quiz with a blank score leaves the grade unsettled.
+  with_quizzes$other_work$closed[2] <- FALSE
+  expect_equal(is.na(quiet(grade_course(students, quiz_book, with_quizzes))$final),
+               c(FALSE, FALSE, TRUE))
+  with_quizzes$work_shares$drop[2] <- 3
+  expect_error(check_course(with_quizzes), "drop must")
+  with_quizzes$work_shares$work[2] <- "Quiz"
+  expect_error(check_course(with_quizzes), "same work names")
+})
+
+test_that("exam weights can follow the exams instead of each student's ranking", {
+  course$exams$curve <- course$exams$plus <- 0               # student 1: 64, 80, 50
+  course$weight_by <- "exam"
+  expect_equal(quiet(grade_course(students, gradebook, course))$exams[1],
+               64 * 0.40 + 80 * 0.35 + 50 * 0.25)
+  course$weight_by <- "size"
+  expect_error(check_course(course), "weight_by")
+})
+
+test_that("a course can have only exams, or no exams", {
+  course$exam_share <- 1
+  course$other_work <- course$work_shares <- NULL
+  final <- quiet(grade_course(students, gradebook, course))
+  expect_equal(final$final, round(final$exams, 2))
+  expect_equal(nrow(quiet(at_risk(students, gradebook, course, exam_below = 101))), 3)
+
+  quizzes <- with_quizzes
+  quizzes$exams <- NULL
+  expect_error(check_course(quizzes), "exam_share must be 0")
+  quizzes$exam_share <- 0
+  quizzes$work_shares$share <- c(0.4, 0.6)
+  expect_equal(grade_course(students, quiz_book, quizzes)$final, c(40 + 54, 20 + 45, 30))
+  expect_equal(at_risk(students, quiz_book, quizzes)$user_id, 3)
+  expect_equal(tail(explain_grade("0000001", students, quiz_book, quizzes)$points, 1), 94)
+})
+
+test_that("at_risk gives reasons, and each cutoff can be changed or turned off", {
+  risk <- quiet(at_risk(students, quiz_book, with_quizzes, exam_below = 0))
+  expect_equal(risk$user_id, 3)
+  expect_equal(risk$missed_work, 3)
+  expect_match(risk$reason, "low quizzes and other work; missed quizzes and other work: 3")
+  none <- quiet(at_risk(students, quiz_book, with_quizzes, NULL, NULL, NULL, NULL))
+  expect_equal(nrow(none), 0)
+  expect_match(quiet(at_risk(students, quiz_book, with_quizzes, NULL, 1, NULL, NULL))$reason,
+               "^missed exams: 1$")
+  # Work that's still open doesn't count against anyone.
+  with_quizzes$other_work$closed <- FALSE
+  expect_equal(nrow(quiet(at_risk(students, quiz_book, with_quizzes, 0, 1))), 1)
+  expect_equal(quiet(at_risk(students, quiz_book, with_quizzes, 0, 1))$missed_work, 0)
+  expect_error(at_risk(students, quiz_book, with_quizzes, exam_below = "D"), "one number")
+})
+
+test_that("not_scored says why there's no score", {
+  book <- change(1, 1001, score = NA) |>                      # turned in, not graded
+    mutate(excused = user_id == 2 & assignment_id == 1001) |>
+    filter(user_id != 3 | assignment_id != 1001)
+  expect_equal(not_scored(students, book, "Exam 1")$status,
+               c("excused", "not assigned", "waiting to be graded"))
+  expect_equal(not_scored(students, gradebook, "Exam 2")$status, "not turned in")
+  expect_error(quiet(not_scored(students, gradebook, "Exam 9")), "nothing for")
+})
+
+test_that("explain_grade adds up to the final grade", {
+  extra <- tibble(student_id = "0000002", points = 1.5)
+  final <- quiet(grade_course(students, quiz_book, with_quizzes, extra))
+  for (rule in c("rank", "exam")) {
+    with_quizzes$weight_by <- rule
+    final <- quiet(grade_course(students, quiz_book, with_quizzes, extra))
+    for (i in 1:3) {
+      parts <- explain_grade(students$student_id[i], students, quiz_book, with_quizzes, extra)
+      expect_equal(tail(parts$points, 1), final$final[i])
+      expect_equal(sum(head(parts$points, -1)), final$final[i], tolerance = 0.0005)
+      expect_equal(sum(parts$counts, na.rm = TRUE), 1)
+    }
+  }
+  expect_equal(filter(parts, note == "missed")$part[1], "Exam 2")
+  expect_error(explain_grade("9", students, quiz_book, with_quizzes), "one PeopleSoft ID")
+})
+
+test_that("students on hold are left out of what you send", {
+  course$on_hold <- "0000002"
+  expect_equal(quiet(not_held(grade_course(students, gradebook, course)))$user_id, c(1, 3))
+  expect_message(not_held(grade_course(students, gradebook, course)), "B, B")
+  file <- tempfile()
+  quiet(write_letters(grade_course(students, gradebook, course), file))
+  expect_equal(substr(readLines(file), 1, 7), c("0000001", "0000003"))
+  course$on_hold <- 2
+  expect_error(check_course(course), "in quotes")
+})
+
+test_that("check_canvas finds settings that don't match", {
+  local_mocked_bindings(
+    get_course_items = function(...) list(name = "GOVT 1000"),
+    get_assignment_list = function(...) tibble(
+      id = c(1001, 1002, 1004), name = c("Exam 1", "Exam 2", "Syllabus quiz"),
+      points_possible = c(50, 40, 20), published = c(TRUE, TRUE, FALSE)),
+    .package = "rcanvas")
+  expect_equal(quiet(check_canvas(course))$problem,
+               c("", "max differs from Canvas", "no assignment with this name", "not published yet"))
+})
+
+test_that("every upload leaves a record, even one that fails", {
+  records <- function() list.files(record, full.names = TRUE)
+  unlink(record, recursive = TRUE)
+  try_upload()
+  expect_length(records(), 0)
+  try_upload(dry_run = FALSE, overwrite = TRUE)
+  saved <- readr::read_csv(records(), show_col_types = FALSE)
+  expect_equal(saved$current, c(70, NA))
+  expect_equal(saved$new, c(75, 90))
+  expect_true(all(saved$confirmed))
+  unlink(record, recursive = TRUE)
+  expect_error(try_upload(dry_run = FALSE, overwrite = TRUE, reply = \(sent) stop("offline")),
+               "offline")
+  expect_true(all(is.na(readr::read_csv(records(), show_col_types = FALSE)$confirmed)))
 })

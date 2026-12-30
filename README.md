@@ -17,16 +17,26 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 
 **Final grades**
 - Variable exam weights: each student's best exam can count most and the
-  worst least. Equal weights give a plain average, and a last weight of 0 drops
-  the lowest exam.
-- Combine exams with other graded work and extra credit.
+  worst least. Or give each exam a fixed weight, use a plain average, or drop the
+  lowest.
+- Quizzes, homework, and other work, averaged in groups, with the lowest dropped if
+  you like. Extra credit too.
+- Courses with only exams, or no exams.
+- Explain any student's grade, line by line.
 - Use the plus and minus letter scale provided, or your own.
 - Hold back a final grade when work is still unresolved, instead of guessing.
   Blank scores become zeros only when you say an exam or assignment is closed.
 
+**Students who may need help**
+- List students with low averages or missed exams and quizzes, with the reasons.
+- See who hasn't turned in an assignment.
+
 **Sending grades**
+- Use the names of your exams and quizzes in Canvas. There are no assignment IDs to
+  look up, and one command checks your settings against Canvas.
 - Preview every upload before anything changes in Canvas. Replacing existing
   grades takes a separate step, and each upload is confirmed.
+- Hold back grades you aren't ready to release, and keep a record of every upload.
 - Write a file of PeopleSoft IDs and letter grades.
 
 **Beyond grades**
@@ -76,8 +86,8 @@ and CougarNet IDs, and what the AccessUH roster adds.
    email it, or share it.
 
 5. **Describe your course.** Copy `course-example.R` to `course.R` and edit it.
-   The ID numbers come from Canvas web addresses, or from the first few lines of
-   `recipes.R`.
+   The course ID is the number in the course's web address. Exams and quizzes go by
+   their names in Canvas.
 
 Then open `workflow.R` and start at the top.
 

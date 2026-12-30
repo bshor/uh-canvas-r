@@ -16,8 +16,8 @@ filter(students, grepl("^Smith", student))
 rcanvas::get_conversations(course_id = course_id)
 
 # These two only show a preview. Add dry_run = FALSE to send.
-# `copy` adds a TA to the student's thread.
-send_message(course_id, 111, "Makeup exam", "You're all set for Friday.", copy = 222)
+# `copy` adds a TA, by full name, to the student's thread.
+send_message(course_id, 111, "Makeup exam", "You're all set for Friday.", copy = "Pat Lee")
 post_announcement(course_id, "Exam 1 grades", "<p>Grades are posted.</p>")
 
 # ---- Accommodations ----

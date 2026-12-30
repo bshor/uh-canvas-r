@@ -4,6 +4,8 @@ source("canvas.R")
 source("course.R")
 connect_canvas()
 
+check_canvas(course)   # the problem column should be blank for what's published
+
 # ---- 1. Download ----
 
 dir.create(course$folder, recursive = TRUE, showWarnings = FALSE)
@@ -33,13 +35,14 @@ compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
 
 # First, in Canvas, create a published 100-point assignment with "No Submission"
 # that doesn't count toward the final grade, and set its Grade Posting Policy to
-# Manually. Use its ID here.
-column <- 1010
-upload_grades(course$id, column, exam1$user_id, exam1$grade)
-# upload_grades(course$id, column, exam1$user_id, exam1$grade, dry_run = FALSE)
+# Manually. Use its name here.
+column <- "Exam 1 curved"
+ready <- not_held(exam1)   # leaves out students listed under on_hold in course.R
+upload_grades(course$id, column, ready$user_id, ready$grade)
+# upload_grades(course$id, column, ready$user_id, ready$grade, dry_run = FALSE)
 # Replacing grades already in Canvas also needs overwrite = TRUE.
 # Check the whole column in the Gradebook. Then let these students see their grades:
-# rcanvas::post_grades(course$id, column, exam1$user_id)
+# show_grades(course$id, column, ready$user_id)
 
 # ---- 4. Final grades ----
 
@@ -52,8 +55,16 @@ letter_table(final$letter, course$scale)
 filter(final, missed > 0)
 filter(final, is.na(final))   # must be empty before you send anything
 
-upload_grades(course$id, 1011, final$user_id, final$final)   # preview; send as in step 3
+explain_grade(final$student_id[1], students, gradebook, course)   # check a few this way
+
+ready <- not_held(final)
+upload_grades(course$id, "Final grade", ready$user_id, ready$final)   # send as in step 3
 write_letters(final, file.path(course$folder, "letters.csv"))
+
+# ---- Students who may need help (any time) ----
+
+at_risk(students, gradebook, course)
+not_scored(students, gradebook, "Quiz 1")
 
 # ---- Write to students (any time) ----
 
