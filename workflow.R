@@ -17,9 +17,10 @@ saveRDS(gradebook, file.path(course$folder, "gradebook.rds"))
 
 # ---- 2. Grade an exam ----
 
+source("course.R")   # picks up any changes you made
 exams <- grade_exams(students, gradebook, course)
 
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))   # only those who took it
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)   # only those who took it
 summary(exam1$grade)
 letter_table(exam1$letter, course$scale)
 
@@ -30,19 +31,24 @@ compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
 # ---- 3. Send curved exam grades ----
 
 # First, in Canvas, create a published 100-point assignment with "No Submission"
-# and set its Grade Posting Policy to Manually. Use its ID here.
+# that doesn't count toward the final grade, and set its Grade Posting Policy to
+# Manually. Use its ID here.
 column <- 1010
 upload_grades(course$id, column, exam1$user_id, exam1$grade)
 # upload_grades(course$id, column, exam1$user_id, exam1$grade, dry_run = FALSE)
-# rcanvas::post_grades(course$id, column, exam1$user_id)   # let students see them
+# Replacing grades already in Canvas also needs overwrite = TRUE.
+# Check the Gradebook, and then let students see them:
+# rcanvas::post_grades(course$id, column, exam1$user_id)
 
 # ---- 4. Final grades ----
 
-# Download everything again first (step 1), not just what changed.
+# Run step 1 again first, so late scores and new students are included.
+source("course.R")
 # extra <- readr::read_csv("data/extra.csv", col_types = "cd")  # student_id, points
-final <- grade_course(students, gradebook, exams, course)   # extra_credit = extra
+final <- grade_course(students, gradebook, course)   # extra_credit = extra
 letter_table(final$letter, course$scale)
 filter(final, missed > 0)
+filter(final, is.na(final))   # must be empty before you send anything
 
 upload_grades(course$id, 1011, final$user_id, final$final)
 write_letters(final, file.path(course$folder, "letters.csv"))

@@ -1,12 +1,14 @@
 # Student records and course settings never go to GitHub
-course.R
+course.R*
 data/
 *.csv
 *.xls
 *.xlsx
+*.tsv
 *.rds
 *.RData
-.Renviron
+*.rdata
+.Renviron*
 
 .Rproj.user
 .Rhistory

@@ -10,13 +10,20 @@ course$exams$plus <- 0.05
 students <- tibble(user_id = 1:3, student = c("A, A", "B, B", "C, C"),
                    student_id = c("0000001", "0000002", "0000003"))
 work <- function(user_id, assignment_id, score, day)
-  tibble(user_id, assignment_id, score, submitted_at = paste0(day, "T18:00:00Z"))
+  tibble(user_id, assignment_id, score,
+         submitted_at = if_else(is.na(score), NA, paste0(day, "T18:00:00Z")),
+         workflow_state = if_else(is.na(score), "unsubmitted", "graded"),
+         excused = NA, grade_matches_current_submission = TRUE)
 gradebook <- bind_rows(
   work(1:3, 1001, c(32, 32, 50), c("2027-02-18", "2027-02-20", "2027-02-18")),
-  work(1:2, 1002, 40, "2027-03-25"),          # student 3 misses Exam 2
+  work(1:3, 1002, c(40, 40, NA), "2027-03-25"),          # student 3 misses Exam 2
   work(1:3, 1003, 25, "2027-04-29"),
   work(1:3, 1004, c(20, 10, NA), "2027-01-20")
 )
+change <- function(id, assignment, ...)
+  rows_update(gradebook, tibble(user_id = id, assignment_id = assignment, ...),
+              by = c("user_id", "assignment_id"))
+quiet <- suppressMessages
 
 test_that("the curve raises scores and stays within bounds", {
   raw <- seq(0, 1, 0.05)
@@ -46,49 +53,153 @@ test_that("an evening exam counts on its Houston date, not its UTC date", {
 })
 
 test_that("a missed exam is a zero, and weights run from best to worst", {
-  exams <- grade_exams(students, gradebook, course)
-  missed <- filter(exams, user_id == 3, exam == "Exam 2")
-  expect_true(is.na(missed$raw))
+  missed <- grade_exams(students, gradebook, course) |> filter(user_id == 3, exam == "Exam 2")
+  expect_true(missed$missed)
   expect_equal(missed$grade, 0)
-  final <- grade_course(students, gradebook, exams, course)
+  final <- grade_course(students, gradebook, course)
   exam3 <- 100 * (0.5 + 0.2 * sqrt(0.5) + 0.05)
   expect_equal(final$exams[3], 100 * 0.40 + round(exam3, 1) * 0.35)
   expect_equal(final$missed, c(0, 0, 1))
 })
 
+test_that("a score of zero is not a missed exam", {
+  zero <- grade_exams(students, change(1, 1001, score = 0), course)[1, ]
+  expect_equal(zero$grade, 0)
+  expect_false(zero$missed)
+})
+
 test_that("other work and extra credit are added", {
-  exams <- grade_exams(students, gradebook, course)
-  final <- grade_course(students, gradebook, exams, course,
+  final <- grade_course(students, gradebook, course,
                         tibble(student_id = "0000002", points = 1.5))
   expect_equal(final$other, c(10, 5, 0))
   expect_equal(final$extra, c(0, 1.5, 0))
   expect_equal(final$final, round(final$exams * 0.9 + final$other + final$extra, 2))
 })
 
-test_that("settings that don't add up are refused", {
-  exams <- grade_exams(students, gradebook, course)
-  course$exam_share <- 0.8
-  expect_error(grade_course(students, gradebook, exams, course), "add up to 1")
+test_that("unresolved work gives no final grade, not a zero", {
+  has_final <- function(gradebook)
+    !is.na(quiet(grade_course(students, gradebook, course))$final)
+  expect_equal(has_final(change(1, 1001, excused = TRUE)), c(FALSE, TRUE, TRUE))
+  expect_equal(has_final(change(1, 1001, score = NA)), c(FALSE, TRUE, TRUE))
+  expect_equal(has_final(change(1, 1002, workflow_state = "pending_review")),
+               c(FALSE, TRUE, TRUE))
+  expect_equal(has_final(change(1, 1004, grade_matches_current_submission = FALSE)),
+               c(FALSE, TRUE, TRUE))
+  # No record for one student, and an exam nobody has taken (or a wrong ID)
+  expect_equal(has_final(filter(gradebook, user_id != 1 | assignment_id != 1003)),
+               c(FALSE, TRUE, TRUE))
+  expect_equal(has_final(filter(gradebook, assignment_id != 1003)), rep(FALSE, 3))
+  final <- quiet(grade_course(students, change(1, 1001, excused = TRUE), course))
+  expect_error(write_letters(final, tempfile()), "no letter")
 })
 
-test_that("upload_grades previews, refuses unsafe columns and sends only changes", {
-  column <- tibble(id = 9, name = "Exam1", is_quiz_assignment = FALSE,
-                   published = TRUE, post_manually = TRUE)
+test_that("final grades use the scores and settings passed in", {
+  before <- grade_course(students, gradebook, course)$final[1]
+  expect_gt(grade_course(students, change(1, 1003, score = 45), course)$final[1], before)
+  course$exams$curve <- 0
+  expect_lt(grade_course(students, gradebook, course)$final[1], before)
+})
+
+test_that("repeated records and unreadable dates are refused", {
+  expect_error(grade_exams(students, bind_rows(gradebook, gradebook[1, ]), course), "repeats")
+  expect_error(grade_exams(students, change(1, 1001, submitted_at = "Feb 18"), course), "time")
+})
+
+test_that("the curve preview matches the grades", {
+  exams <- grade_exams(students, gradebook, course)
+  shown <- compare_curves(exams, "Exam 1", 0.2, 0.05, course$scale)
+  expect_equal(shown$median, 81)              # 81, 64 (unexcused makeup), 100
+  expect_equal(c(shown$A, shown$DF), c(33.3, 33.3))
+  expect_equal(compare_curves(exams, "Exam 2", 0, 0, course$scale)$median, 80)
+})
+
+test_that("settings that can't be right are refused", {
+  refuse <- function(problem, ...) {
+    course[...names()] <- list(...)
+    expect_error(check_course(course), problem)
+  }
+  expect_no_error(check_course(course))
+  refuse("add up to 1", exam_share = 0.8)
+  refuse("add up to 1", exam_weights = c(1.1, 0, -0.1))
+  refuse("one weight per exam", exam_weights = c(0.5, 0.5))
+  refuse("above 0", exams = mutate(course$exams, max = 0))
+  refuse("last_day", exams = mutate(course$exams, last_day = "2/18/2027"))
+  refuse("listed twice", exams = mutate(course$exams, assignment_id = 1001))
+  refuse("timezone", timezone = "Houston")
+  refuse("isn't in the exams", excused = tibble(student_id = "0000001", exam = "Exam 9"))
+})
+
+test_that("the roster drops blank IDs and refuses repeated ones", {
+  roster <- tibble(id = 1:3, sortable_name = c("A, A", "B, B", "Student, Test"),
+                   sis_user_id = c("0000001", "0000002", NA))
+  local_mocked_bindings(get_course_items = function(...) roster, .package = "rcanvas")
+  expect_equal(quiet(get_students(1))$student_id, c("0000001", "0000002"))
+  roster$sis_user_id[2] <- "0000001"
+  expect_error(quiet(get_students(1)), "share an ID")
+})
+
+# A pretend Canvas column holding grades 80, 70 and none.
+column <- tibble(id = 9, name = "Exam 1 curved", submission_types = list("none"),
+                 grading_type = "points", points_possible = 100, published = TRUE,
+                 post_manually = TRUE)
+in_canvas <- tibble(user_id = 1:3, score = c(80, 70, NA), excused = NA,
+                    posted_at = NA_character_)
+
+# Uploads to that column. `reply` is what rcanvas reports back after sending.
+try_upload <- function(user_id = 1:3, grade = c(80, 75, 90), ..., col = column,
+                       existing = in_canvas, reply = \(sent) mutate(sent, verified = TRUE)) {
   sent <- NULL
   local_mocked_bindings(
-    get_assignment_list = function(...) column,
-    get_course_submissions = function(...) tibble(user_id = 1:3, score = c(80, 70, NA)),
-    update_grades = function(course_id, assignment_id, user_id, grade)
-      sent <<- tibble(user_id, grade),
+    get_assignment_list = function(...) col,
+    get_course_submissions = function(...) existing,
+    update_grades = function(course_id, assignment_id, user_id, grade) {
+      sent <<- tibble(user_id = as.character(user_id), grade)
+      reply(sent)
+    },
     .package = "rcanvas"
   )
-  upload <- function(...) suppressMessages(upload_grades(1, 9, 1:3, c(80, 75, 90), ...))
-  expect_equal(upload()$user_id, 2:3)
-  expect_null(sent)
-  upload(dry_run = FALSE)
-  expect_equal(sent, tibble(user_id = 2:3, grade = c(75, 90)))
-  column$post_manually <- FALSE
-  expect_error(upload(), "Manually")
-  column$is_quiz_assignment <- TRUE
-  expect_error(upload(), "quiz")
+  plan <- quiet(upload_grades(1, 9, user_id, grade, ...))
+  list(plan = plan, sent = sent)
+}
+
+test_that("upload_grades previews, then sends only changes", {
+  preview <- try_upload()
+  expect_equal(preview$plan$user_id, 2:3)
+  expect_null(preview$sent)
+  sent <- try_upload(dry_run = FALSE, overwrite = TRUE)$sent
+  expect_equal(sent$grade, c(75, 90))
+  expect_null(try_upload(1, 80, dry_run = FALSE)$sent)
+})
+
+test_that("replacing or showing a grade needs overwrite = TRUE", {
+  expect_error(try_upload(dry_run = FALSE), "overwrite")
+  expect_equal(try_upload(3, 90, dry_run = FALSE)$sent$grade, 90)
+  posted <- mutate(in_canvas, posted_at = "2027-03-01T00:00:00Z")
+  expect_error(try_upload(3, 90, dry_run = FALSE, existing = posted), "overwrite")
+})
+
+test_that("upload_grades refuses the wrong kind of column", {
+  expect_error(try_upload(col = mutate(column, post_manually = FALSE)), "Manually")
+  expect_error(try_upload(col = mutate(column, post_manually = NA)), "Manually")
+  expect_error(try_upload(col = mutate(column, published = FALSE)), "Publish")
+  expect_error(try_upload(col = mutate(column, points_possible = 20)), "grade-only")
+  expect_error(try_upload(col = mutate(column, submission_types = list("online_quiz"))),
+               "grade-only")
+  expect_error(try_upload(col = mutate(column, id = 8)), "No assignment")
+})
+
+test_that("upload_grades refuses bad IDs and grades", {
+  expect_error(try_upload(1:3, 95), "same length")
+  expect_error(try_upload(c(1, 1), c(90, 90)), "repeated")
+  expect_error(try_upload(1:2, c(90, NA)), "number")
+  expect_error(try_upload(4, 90), "Not in this column")
+  expect_error(try_upload(3, 90, existing = mutate(in_canvas, excused = TRUE)), "Excused")
+})
+
+test_that("an upload Canvas doesn't confirm is an error", {
+  send <- function(reply) try_upload(dry_run = FALSE, overwrite = TRUE, reply = reply)
+  expect_error(send(\(sent) mutate(sent, verified = FALSE)), "didn't confirm")
+  expect_error(send(\(sent) mutate(sent, verified = c(TRUE, NA))), "didn't confirm")
+  expect_error(send(\(sent) mutate(sent[1, ], verified = TRUE)), "didn't confirm")
+  expect_error(send(\(sent) NULL), "didn't confirm")
 })

@@ -116,20 +116,28 @@ gradebook <- bind_rows(
   exam_scores(1003, "2027-04-29"),
   tibble(user_id = 1:n, assignment_id = 1004, score = sample(14:20, n, TRUE),
          submitted_at = "2027-01-25T18:00:00Z")) |>
-  # Student 6 takes the Exam 1 makeup; student 9 never takes Exam 2.
+  # Student 6 takes the Exam 1 makeup, student 9 never takes Exam 2, and student
+  # 12's syllabus quiz is excused.
   mutate(submitted_at = if_else(user_id == 6 & assignment_id == 1001,
-                                "2027-02-22T18:00:00Z", submitted_at)) |>
-  filter(!(user_id == 9 & assignment_id == 1002))
+                                "2027-02-22T18:00:00Z", submitted_at),
+         none = user_id == 9 & assignment_id == 1002,
+         excused = user_id == 12 & assignment_id == 1004,
+         score = if_else(none | excused, NA, score),
+         submitted_at = if_else(none | excused, NA, submitted_at),
+         workflow_state = if_else(none, "unsubmitted", "graded"),
+         grade_matches_current_submission = TRUE)
 ```
 
 # Grade an exam
 
 `grade_exams()` gives one row per student per exam. `raw` is the share of points
-earned, and `grade` is the curved score out of 100.
+earned, and `grade` is the curved score out of 100. A student who never took the
+exam has `missed` set to `TRUE` and a zero. If Canvas shows the exam as excused,
+not yet graded, or not yet given, the grade is blank (`NA`), not a zero.
 
 ```{r}
 exams <- grade_exams(students, gradebook, course)
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)
 exam1 |> select(student, raw, grade, letter, makeup) |> head(6)
 letter_table(exam1$letter, course$scale)
 ```
@@ -137,7 +145,8 @@ letter_table(exam1$letter, course$scale)
 ## Choose a curve
 
 The curve is `raw + curve * sqrt(1 - raw) + plus`. `curve` helps low scores the
-most, and `plus` adds the same amount to everyone. Compare some options:
+most, and `plus` adds the same amount to everyone. A zero stays a zero. Compare
+some options:
 
 ```{r}
 compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
@@ -153,7 +162,7 @@ change directly:
 course$exams$curve <- 0.1
 course$exams$plus  <- 0.05
 exams <- grade_exams(students, gradebook, course)
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)
 letter_table(exam1$letter, course$scale)
 ```
 
@@ -175,7 +184,7 @@ course$excused <- tribble(
   "0000006",   "Exam 1"
 )
 exams <- grade_exams(students, gradebook, course)
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)
 filter(exam1, makeup) |> select(student, student_id, raw, grade, excused)
 ```
 
@@ -185,7 +194,8 @@ Curved grades go in their own column, so the original scores stay as they are.
 In Canvas, first:
 
 1. Create an assignment worth 100 points with the submission type **No
-   Submission**, and publish it.
+   Submission**. Check **Do not count this assignment towards the final grade**,
+   so Canvas doesn't add it to the original exam in its own total. Publish it.
 2. In the Gradebook, open that column's menu, choose **Grade Posting Policy**,
    and pick **Manually**. Students then can't see grades until you post them.
 
@@ -195,25 +205,33 @@ Preview the upload, using the new assignment's ID:
 upload_grades(course$id, 1010, exam1$user_id, exam1$grade)
 ```
 
-It reports how many grades are new, changed, and unchanged, and sends nothing. If
-that looks right, send them, check the Gradebook, and then let students see them:
+It lists the grades it would send, with the column's name and the lowest and
+highest grade, and sends nothing. If that looks right, send them:
 
 ```{r, eval=FALSE}
 upload_grades(course$id, 1010, exam1$user_id, exam1$grade, dry_run = FALSE)
+```
+
+It stops with an error if Canvas doesn't confirm every grade. Look over the column
+in the Gradebook, and only then let students see it:
+
+```{r, eval=FALSE}
 rcanvas::post_grades(course$id, 1010, exam1$user_id)
 ```
 
-You can safely run the upload again after a correction. Only grades that differ
-from Canvas are sent.
+You can run the upload again after a correction. Only grades that differ from
+Canvas are sent, and replacing a grade also needs `overwrite = TRUE`. Once a
+student's grade is posted, they see a correction right away.
 
 # Compute final grades
 
-Download the full gradebook and run `grade_exams()` again first. Extra credit is optional: a table of
-PeopleSoft IDs and points added to the final grade.
+Download the students and gradebook again first, so late scores and new students
+are included. Extra credit is optional: a table of PeopleSoft IDs and points added
+to the final grade.
 
 ```{r}
 extra <- tibble(student_id = c("0000001", "0000002"), points = c(1, 0.5))
-final <- grade_course(students, gradebook, exams, course, extra_credit = extra)
+final <- grade_course(students, gradebook, course, extra_credit = extra)
 final |> select(student, exams, other, extra, final, letter) |> head(5)
 ```
 
@@ -228,8 +246,25 @@ filter(final, missed > 0) |> select(student, missed, exams, final, letter)
 letter_table(final$letter, course$scale)
 ```
 
-Check a few students by hand. Then upload the `final` column as you did the exam
-grades, and write the letter grades to a file of PeopleSoft IDs and letters:
+Students with unresolved work have no final grade yet. Student 012's syllabus quiz
+is marked excused in Canvas, and this project doesn't guess how you'd count that:
+
+```{r}
+filter(final, is.na(final)) |> select(student, exams, other, final)
+```
+
+Settle each one in Canvas, by entering a score or removing the excuse, and
+download again. Uploads and the letter file are refused until none are left.
+
+```{r, include=FALSE}
+gradebook <- gradebook |> mutate(
+  score = if_else(excused, 18, score), excused = FALSE)
+final <- grade_course(students, gradebook, course, extra_credit = extra)
+```
+
+Check a few students by hand. Then make a second column for final grades, set up
+like the exam column, and upload the `final` grades to it. Tell students which
+total counts, because Canvas also shows its own. Finally, write the letter grades to a file of PeopleSoft IDs and letters:
 
 ```{r, eval=FALSE}
 upload_grades(course$id, 1011, final$user_id, final$final)
@@ -238,8 +273,8 @@ write_letters(final, file.path(course$folder, "letters.csv"))
 
 # Do more with rcanvas
 
-`recipes.R` has short examples you can adapt. **They have no preview: lines
-marked WRITES act as soon as you run them.** For instance, this messages a
+`recipes.R` has short examples you can adapt. Those marked WRITES are commented
+out, because **they have no preview and act as soon as you run them.** For instance, this messages a
 student and a TA in one shared thread:
 
 ```{r, eval=FALSE}
@@ -260,14 +295,18 @@ goes further.
 |---|---|
 | Unauthorized, or 401 | Your token is wrong, expired, or not activated. Activate it in Canvas under Account > Settings, or ask for a new one, update `.Renviron`, and restart R. |
 | "Set CANVAS_API_KEY" | R can't find the token. Check `.Renviron` and restart R. |
-| "is a quiz" | Upload to a separate 100-point column, not the quiz itself. |
+| "isn't a grade-only column" | Upload to a separate 100-point **No Submission** assignment, not to the quiz itself. |
 | "Publish ... first" | Canvas accepts grades only for published assignments. |
 | "Grade Posting Policy" | Set the column to post manually, so students don't see grades early. |
-| "must add up to 1" | Check `exam_weights`, `exam_share`, and the `other_work` shares. |
-| Every grade is 0 | Check the assignment IDs in `course.R`. |
+| "add overwrite = TRUE" | Some grades are already in Canvas or posted. Check the plan, then add it. |
+| "didn't confirm" | Some grades may not have been saved. Check the column in the Gradebook, then run the upload again. |
+| "add up to 1" | Check `exam_weights`, `exam_share`, and the `other_work` shares. |
+| Every grade is `NA` | Nobody has a score yet, or an assignment ID in `course.R` is wrong. |
 
 # Protect student records
 
 Rosters and grades are covered by FERPA. Git ignores `course.R`, the `data/`
-folder, and common data files, so they stay on your computer. Keep it that way,
-and never post student records in a GitHub issue.
+folder, and common data files, so they aren't sent to GitHub. That doesn't stop
+Dropbox, OneDrive, or iCloud from copying them, so keep the project in storage UH
+approves for student records. Don't type real names or IDs into the other files,
+and never post them in a GitHub issue.

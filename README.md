@@ -59,7 +59,10 @@ Then open `workflow.R` and start at the top.
   and a maximum of 1. Set both numbers to 0 for no curve.
 - **Makeups:** an exam taken after `last_day` is a makeup. It's curved only if
   you list the student under `excused`.
-- **Missed exams** count as zero.
+- **Missed work** counts as zero.
+- **Unresolved work** gives no final grade, instead of a zero: anything Canvas
+  shows as excused, waiting to be graded, resubmitted, or not yet given. Settle
+  it in Canvas and download again.
 - **Final grade:** weighted exams, plus other work, plus any extra credit
   points, rounded to two decimals.
 
@@ -68,17 +71,24 @@ Compare a few students against your own arithmetic before you rely on it.
 ## Before you send anything to Canvas
 
 - `upload_grades()` only shows a plan until you add `dry_run = FALSE`.
-- It refuses quiz columns, unpublished columns, and columns that would show
-  students their grades immediately.
-- Students see the grades when you post them, in the Gradebook or with
+- It sends only to a published, 100-point, **No Submission** assignment that is
+  set to post grades manually.
+- Replacing a grade, or changing one a student can already see, also needs
+  `overwrite = TRUE`.
+- It stops with an error if Canvas doesn't confirm every grade. Grades sent before
+  the problem stay in Canvas, so check the Gradebook.
+- Students see new grades when you post them, in the Gradebook or with
   `rcanvas::post_grades()`.
-- **`recipes.R` has no preview.** Lines marked WRITES act immediately.
+- **`recipes.R` has no preview.** Examples marked WRITES are commented out, and
+  act as soon as you run them.
 
 ## Student privacy
 
 Rosters and grades are protected by FERPA. Git ignores `course.R`, the `data/`
-folder, and common data files, so they stay on your computer. Don't override
-that, and don't paste student records into GitHub issues.
+folder, and common data files, so they aren't sent to GitHub. That doesn't stop
+Dropbox, OneDrive, or iCloud from copying them, so keep the project in storage UH
+approves for student records. Don't put real names or IDs in the other files or in
+GitHub issues.
 
 ## Tests
 
@@ -86,4 +96,4 @@ that, and don't paste student records into GitHub issues.
 with made-up students. It never contacts Canvas.
 
 To rebuild the guide after changing `guide/guide.Rmd` (the PDF needs LaTeX):
-`rmarkdown::render("guide/guide.Rmd", "all")`.
+`install.packages("rmarkdown")`, then `rmarkdown::render("guide/guide.Rmd", "all")`.

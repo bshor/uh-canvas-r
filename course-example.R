@@ -30,11 +30,11 @@ course <- list(
     1004,           20,   0.10
   ),
 
-  # Excused makeups, by PeopleSoft ID (in quotes), one per line.
-  excused = tribble(
-    ~student_id, ~exam,
-    # "0000001",  "Exam 1",
-  ) |> mutate(across(everything(), as.character)),
+  # Excused makeups, by PeopleSoft ID (in quotes).
+  excused = tibble(
+    student_id = character(),         # c("0000001", "0000002")
+    exam       = character()          # c("Exam 1",  "Exam 3")
+  ),
 
   # Lowest score for each letter. Anything below the last one is an F.
   scale = c("A" = 94, "A-" = 90, "B+" = 87, "B" = 84, "B-" = 80, "C+" = 77,

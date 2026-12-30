@@ -1582,9 +1582,12 @@ changed.</p>
 <h1>Grade an exam</h1>
 <p><code>grade_exams()</code> gives one row per student per exam.
 <code>raw</code> is the share of points earned, and <code>grade</code>
-is the curved score out of 100.</p>
+is the curved score out of 100. A student who never took the exam has
+<code>missed</code> set to <code>TRUE</code> and a zero. If Canvas shows
+the exam as excused, not yet graded, or not yet given, the grade is
+blank (<code>NA</code>), not a zero.</p>
 <pre class="r"><code>exams &lt;- grade_exams(students, gradebook, course)
-exam1 &lt;- filter(exams, exam == &quot;Exam 1&quot;, !is.na(raw))
+exam1 &lt;- filter(exams, exam == &quot;Exam 1&quot;, !is.na(raw), !missed)
 exam1 |&gt; select(student, raw, grade, letter, makeup) |&gt; head(6)</code></pre>
 <pre><code>## # A tibble: 6 × 5
 ##   student        raw grade letter makeup
@@ -1615,7 +1618,8 @@ exam1 |&gt; select(student, raw, grade, letter, makeup) |&gt; head(6)</code></pr
 <h2>Choose a curve</h2>
 <p>The curve is <code>raw + curve * sqrt(1 - raw) + plus</code>.
 <code>curve</code> helps low scores the most, and <code>plus</code> adds
-the same amount to everyone. Compare some options:</p>
+the same amount to everyone. A zero stays a zero. Compare some
+options:</p>
 <pre class="r"><code>compare_curves(exams, &quot;Exam 1&quot;, curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
                scale = course$scale)</code></pre>
 <pre><code>## # A tibble: 6 × 5
@@ -1626,7 +1630,7 @@ the same amount to everyone. Compare some options:</p>
 ## 3   0.2  0      79.3  17.5  22.5
 ## 4   0    0.05   73    11.5  43  
 ## 5   0.1  0.05   78.7  17.5  26.5
-## 6   0.2  0.05   84.3  30.5  13</code></pre>
+## 6   0.2  0.05   84.3  30.5  13.5</code></pre>
 <p><code>A</code> is the percent of students earning an A or A-, and
 <code>DF</code> is the percent earning a D+ or lower. Put your choice in
 the <code>curve</code> and <code>plus</code> columns of
@@ -1635,7 +1639,7 @@ grade again. Here we make the same change directly:</p>
 <pre class="r"><code>course$exams$curve &lt;- 0.1
 course$exams$plus  &lt;- 0.05
 exams &lt;- grade_exams(students, gradebook, course)
-exam1 &lt;- filter(exams, exam == &quot;Exam 1&quot;, !is.na(raw))
+exam1 &lt;- filter(exams, exam == &quot;Exam 1&quot;, !is.na(raw), !missed)
 letter_table(exam1$letter, course$scale)</code></pre>
 <pre><code>## # A tibble: 12 × 3
 ##    letter     n percent
@@ -1671,7 +1675,7 @@ again:</p>
   &quot;0000006&quot;,   &quot;Exam 1&quot;
 )
 exams &lt;- grade_exams(students, gradebook, course)
-exam1 &lt;- filter(exams, exam == &quot;Exam 1&quot;, !is.na(raw))
+exam1 &lt;- filter(exams, exam == &quot;Exam 1&quot;, !is.na(raw), !missed)
 filter(exam1, makeup) |&gt; select(student, student_id, raw, grade, excused)</code></pre>
 <pre><code>## # A tibble: 1 × 5
 ##   student      student_id   raw grade excused
@@ -1685,28 +1689,34 @@ filter(exam1, makeup) |&gt; select(student, student_id, raw, grade, excused)</co
 they are. In Canvas, first:</p>
 <ol style="list-style-type: decimal">
 <li>Create an assignment worth 100 points with the submission type
-<strong>No Submission</strong>, and publish it.</li>
+<strong>No Submission</strong>. Check <strong>Do not count this
+assignment towards the final grade</strong>, so Canvas doesn’t add it to
+the original exam in its own total. Publish it.</li>
 <li>In the Gradebook, open that column’s menu, choose <strong>Grade
 Posting Policy</strong>, and pick <strong>Manually</strong>. Students
 then can’t see grades until you post them.</li>
 </ol>
 <p>Preview the upload, using the new assignment’s ID:</p>
 <pre class="r"><code>upload_grades(course$id, 1010, exam1$user_id, exam1$grade)</code></pre>
-<p>It reports how many grades are new, changed, and unchanged, and sends
-nothing. If that looks right, send them, check the Gradebook, and then
-let students see them:</p>
-<pre class="r"><code>upload_grades(course$id, 1010, exam1$user_id, exam1$grade, dry_run = FALSE)
-rcanvas::post_grades(course$id, 1010, exam1$user_id)</code></pre>
-<p>You can safely run the upload again after a correction. Only grades
-that differ from Canvas are sent.</p>
+<p>It lists the grades it would send, with the column’s name and the
+lowest and highest grade, and sends nothing. If that looks right, send
+them:</p>
+<pre class="r"><code>upload_grades(course$id, 1010, exam1$user_id, exam1$grade, dry_run = FALSE)</code></pre>
+<p>It stops with an error if Canvas doesn’t confirm every grade. Look
+over the column in the Gradebook, and only then let students see it:</p>
+<pre class="r"><code>rcanvas::post_grades(course$id, 1010, exam1$user_id)</code></pre>
+<p>You can run the upload again after a correction. Only grades that
+differ from Canvas are sent, and replacing a grade also needs
+<code>overwrite = TRUE</code>. Once a student’s grade is posted, they
+see a correction right away.</p>
 </div>
 <div id="compute-final-grades" class="section level1">
 <h1>Compute final grades</h1>
-<p>Download the full gradebook and run <code>grade_exams()</code> again
-first. Extra credit is optional: a table of PeopleSoft IDs and points
-added to the final grade.</p>
+<p>Download the students and gradebook again first, so late scores and
+new students are included. Extra credit is optional: a table of
+PeopleSoft IDs and points added to the final grade.</p>
 <pre class="r"><code>extra &lt;- tibble(student_id = c(&quot;0000001&quot;, &quot;0000002&quot;), points = c(1, 0.5))
-final &lt;- grade_course(students, gradebook, exams, course, extra_credit = extra)
+final &lt;- grade_course(students, gradebook, course, extra_credit = extra)
 final |&gt; select(student, exams, other, extra, final, letter) |&gt; head(5)</code></pre>
 <pre><code>## # A tibble: 5 × 6
 ##   student      exams other extra final letter
@@ -1732,11 +1742,11 @@ finish:</p>
 ##   &lt;chr&gt;         &lt;int&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt; 
 ## 1 Student, 009      1  65.9  67.8 D+</code></pre>
 <pre class="r"><code>letter_table(final$letter, course$scale)</code></pre>
-<pre><code>## # A tibble: 12 × 3
+<pre><code>## # A tibble: 13 × 3
 ##    letter     n percent
 ##    &lt;fct&gt;  &lt;int&gt;   &lt;dbl&gt;
 ##  1 A         12     6  
-##  2 A-        20    10  
+##  2 A-        19     9.5
 ##  3 B+        18     9  
 ##  4 B         22    11  
 ##  5 B-        28    14  
@@ -1746,19 +1756,33 @@ finish:</p>
 ##  9 D+        15     7.5
 ## 10 D          6     3  
 ## 11 D-         5     2.5
-## 12 F          9     4.5</code></pre>
-<p>Check a few students by hand. Then upload the <code>final</code>
-column as you did the exam grades, and write the letter grades to a file
-of PeopleSoft IDs and letters:</p>
+## 12 F          9     4.5
+## 13 &lt;NA&gt;       1     0.5</code></pre>
+<p>Students with unresolved work have no final grade yet. Student 012’s
+syllabus quiz is marked excused in Canvas, and this project doesn’t
+guess how you’d count that:</p>
+<pre class="r"><code>filter(final, is.na(final)) |&gt; select(student, exams, other, final)</code></pre>
+<pre><code>## # A tibble: 1 × 4
+##   student      exams other final
+##   &lt;chr&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
+## 1 Student, 012  93.5    NA    NA</code></pre>
+<p>Settle each one in Canvas, by entering a score or removing the
+excuse, and download again. Uploads and the letter file are refused
+until none are left.</p>
+<p>Check a few students by hand. Then make a second column for final
+grades, set up like the exam column, and upload the <code>final</code>
+grades to it. Tell students which total counts, because Canvas also
+shows its own. Finally, write the letter grades to a file of PeopleSoft
+IDs and letters:</p>
 <pre class="r"><code>upload_grades(course$id, 1011, final$user_id, final$final)
 write_letters(final, file.path(course$folder, &quot;letters.csv&quot;))</code></pre>
 </div>
 <div id="do-more-with-rcanvas" class="section level1">
 <h1>Do more with rcanvas</h1>
-<p><code>recipes.R</code> has short examples you can adapt. <strong>They
-have no preview: lines marked WRITES act as soon as you run
-them.</strong> For instance, this messages a student and a TA in one
-shared thread:</p>
+<p><code>recipes.R</code> has short examples you can adapt. Those marked
+WRITES are commented out, because <strong>they have no preview and act
+as soon as you run them.</strong> For instance, this messages a student
+and a TA in one shared thread:</p>
 <pre class="r"><code>rcanvas::create_conversation(
   c(111, 222), subject = &quot;Makeup exam&quot;, body = &quot;You&#39;re all set for Friday.&quot;,
   course_id = course$id, group_conversation = TRUE
@@ -1793,8 +1817,9 @@ Canvas under Account &gt; Settings, or ask for a new one, update
 R.</td>
 </tr>
 <tr class="odd">
-<td>“is a quiz”</td>
-<td>Upload to a separate 100-point column, not the quiz itself.</td>
+<td>“isn’t a grade-only column”</td>
+<td>Upload to a separate 100-point <strong>No Submission</strong>
+assignment, not to the quiz itself.</td>
 </tr>
 <tr class="even">
 <td>“Publish … first”</td>
@@ -1806,13 +1831,24 @@ R.</td>
 early.</td>
 </tr>
 <tr class="even">
-<td>“must add up to 1”</td>
+<td>“add overwrite = TRUE”</td>
+<td>Some grades are already in Canvas or posted. Check the plan, then
+add it.</td>
+</tr>
+<tr class="odd">
+<td>“didn’t confirm”</td>
+<td>Some grades may not have been saved. Check the column in the
+Gradebook, then run the upload again.</td>
+</tr>
+<tr class="even">
+<td>“add up to 1”</td>
 <td>Check <code>exam_weights</code>, <code>exam_share</code>, and the
 <code>other_work</code> shares.</td>
 </tr>
 <tr class="odd">
-<td>Every grade is 0</td>
-<td>Check the assignment IDs in <code>course.R</code>.</td>
+<td>Every grade is <code>NA</code></td>
+<td>Nobody has a score yet, or an assignment ID in <code>course.R</code>
+is wrong.</td>
 </tr>
 </tbody>
 </table>
@@ -1821,8 +1857,10 @@ early.</td>
 <h1>Protect student records</h1>
 <p>Rosters and grades are covered by FERPA. Git ignores
 <code>course.R</code>, the <code>data/</code> folder, and common data
-files, so they stay on your computer. Keep it that way, and never post
-student records in a GitHub issue.</p>
+files, so they aren’t sent to GitHub. That doesn’t stop Dropbox,
+OneDrive, or iCloud from copying them, so keep the project in storage UH
+approves for student records. Don’t type real names or IDs into the
+other files, and never post them in a GitHub issue.</p>
 </div>
 
 
