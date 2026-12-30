@@ -16,7 +16,7 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 - Find makeups by date. Curve them all, or only the ones you excuse.
 
 **Final grades**
-- **Variable exam weights:** each student's best exam can count most and the
+- Variable exam weights: each student's best exam can count most and the
   worst least. Equal weights give a plain average, and a last weight of 0 drops
   the lowest exam.
 - Combine exams with other graded work and extra credit.
