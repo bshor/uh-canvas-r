@@ -57,7 +57,8 @@ and CougarNet IDs, and what the AccessUH roster adds.
 **Practice before you use a real class.** Install the packages (step 2 below), and run
 `source("practice.R")`. It sets up a made-up class of 200 and a pretend Canvas on your
 computer, so you can run all of `workflow.R`, uploads and messages included, without
-a token. Nothing reaches Canvas. Restart R when you're done.
+a token. Nothing reaches Canvas. When you're done, restart R, delete the `data` folder,
+and start again from a fresh copy of `course-example.R`.
 
 | File | What it's for |
 |---|---|

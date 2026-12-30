@@ -172,6 +172,7 @@ test_that("the curve preview matches the grades", {
   shown <- compare_curves(exams, "Exam 1", 0.2, 0.05, course$scale)
   expect_equal(shown$median, 81)              # 81, 64 (unexcused makeup), 100
   expect_equal(c(shown$A, shown$DF), c(33.3, 33.3))
+  expect_error(compare_curves(exams, "exam 1", 0, 0, course$scale), "Yours are: Exam 1")
   expect_equal(compare_curves(exams, "Exam 2", 0, 0, course$scale)$median, 80)
 })
 
@@ -243,7 +244,8 @@ test_that("bad extra credit is refused", {
     grade_course(students, gradebook, course, tibble(student_id = id, points = points))
   expect_error(try_extra("0000001", NA_real_), "points")
   expect_error(try_extra("0000001", -10), "points")
-  expect_error(try_extra(NA, 1), "blank")
+  expect_error(try_extra(NA_character_, 1), "blank")
+  expect_error(try_extra(1, 1), "read as text")
   expect_error(try_extra(c("0000001", "0000001"), 1), "more than once")
 })
 
@@ -326,6 +328,7 @@ test_that("a column can be given by name", {
 test_that("upload_grades refuses bad IDs and grades", {
   expect_error(try_upload(1:3, 95), "same length")
   expect_error(try_upload(c(1, 1), c(90, 90)), "repeated")
+  expect_error(try_upload("0000001", 90), "Use the user_id column")
   expect_error(try_upload(1:2, c(90, NA)), "number")
   expect_error(try_upload(4, 90), "Not in this column")
   expect_error(try_upload(3, 90, existing = mutate(in_canvas, excused = TRUE)), "Excused")
@@ -388,7 +391,8 @@ test_that("send_message refuses the wrong people and reports anyone left out", {
   expect_error(try_message(1, copy = "Tina"), "Not one teacher or TA")
   expect_equal(try_message(1, copy = "Tia", dry_run = FALSE)$sent[[1]]$ids, c(1, 8))
   expect_error(try_message(c(1, 1)), "repeated")
-  expect_error(try_message(integer()), "empty")
+  expect_error(try_message(integer()), "no students")
+  expect_error(try_message("0000001"), "Use the user_id column")
   expect_error(try_message(1:101), "over 100")
   expect_error(try_message(body = " "), "one message")
   expect_error(try_message(dry_run = 0), "TRUE or FALSE")
@@ -517,6 +521,9 @@ test_that("students on hold are left out of what you send", {
   file <- tempfile()
   quiet(write_letters(grade_course(students, gradebook, course), file))
   expect_equal(substr(readLines(file), 1, 7), c("0000001", "0000003"))
+  course$on_hold <- "0000020"                                # a typo mustn't release it
+  expect_error(grade_exams(students, gradebook, course), "aren't in this class")
+  expect_error(grade_course(students, gradebook, course), "aren't in this class")
   course$on_hold <- 2
   expect_error(check_course(course), "in quotes")
 })

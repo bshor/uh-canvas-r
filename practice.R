@@ -81,6 +81,8 @@ pretend$canvas <- list(
     names <- select(pretend$assignments, assignment_id = id, assignment_name = name)
     gradebook <- left_join(pretend$submissions, names, by = "assignment_id")
     attr(gradebook, "canvas_assignments") <- pretend$assignments
+    # So that rcanvas refuses to mix a saved practice gradebook into a real course.
+    attr(gradebook, "canvas_course_id") <- "practice"
     gradebook
   },
   update_grades = function(course_id, assignment_id, user_id, grade, ...) {
@@ -109,6 +111,8 @@ pretend$canvas <- list(
 # Stands in for entering a score in Canvas, such as
 # practice_score("0000012", "Syllabus quiz", 18). Then download the gradebook again.
 practice_score <- function(student_id, assignment, score) {
+  need(length(student_id) == 1 && student_id %in% students$student_id,
+       "Give one PeopleSoft ID from the practice class, such as \"0000012\".")
   at <- pretend$submissions$user_id == students$user_id[students$student_id == student_id] &
     pretend$submissions$assignment_id == find_column(course$id, assignment)$id
   pretend$submissions[at, c("score", "entered_score")] <- score
@@ -127,4 +131,5 @@ source("course.R")
 students <- get_students(course$id)
 gradebook <- rcanvas::get_course_gradebook(course$id)
 message("Practice course ready, with 200 made-up students. Now try workflow.R.\n",
-        "Restart R before you work on a real course.")
+        "Before you work on a real course, restart R, delete the data folder, and start ",
+        "again from a fresh copy of course-example.R.")

@@ -2302,8 +2302,9 @@ vertical-align: -.125em;
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;practice.R&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>This sets up the same made-up course the guide uses, with 200 students, and a pretend Canvas on your computer. Then work through <code>workflow.R</code>. Uploads, messages, and announcements all seem to go out, even with <code>dry_run = FALSE</code>, but <strong>nothing reaches Canvas</strong>. Two students are left for you to sort out: Student 009 missed an exam, and Student 012 is excused from the syllabus quiz.</p>
-<p>Do this before you edit <code>course.R</code>, because the practice course matches the example settings. <strong>Restart R when you’re done,</strong> or you’ll still be using the pretend Canvas.</p>
+<p>This sets up the same made-up course the guide uses, with 200 students, and a pretend Canvas on your computer. Then work through <code>workflow.R</code>. Uploads, messages, and announcements all seem to go out, even with <code>dry_run = FALSE</code>, but <strong>nothing reaches Canvas</strong>. Two students are left for you to sort out: Student 009 missed an exam and two quizzes, and Student 012 is excused from the syllabus quiz.</p>
+<p>Do this before you edit <code>course.R</code>, because the practice course matches the example settings. <strong>When you’re done, restart R, delete the <code>data</code> folder, and start again from a fresh copy of <code>course-example.R</code>.</strong> Otherwise you could mix practice files with real ones.</p>
+<p>The two examples below that use a survey and an AccessUH roster are for your own files, so they won’t run in the practice course.</p>
 </section>
 <section id="set-up-once" class="level1">
 <h1>Set up once</h1>
@@ -2700,14 +2701,10 @@ vertical-align: -.125em;
 </section>
 <section id="use-a-different-curve" class="level2">
 <h2 class="anchored" data-anchor-id="use-a-different-curve">Use a different curve</h2>
-<p>To use another formula, add a <code>curve_rule</code> to <code>course.R</code>. It takes the raw scores, from 0 to 1, and returns the curved ones. It applies to every exam. This one uses the square root of the score, so a 64 becomes an 80:</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) <span class="fu">sqrt</span>(raw),</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>Your rule can also use the <code>curve</code> and <code>plus</code> numbers. For example, this one divides by the top score, which you enter for each exam as <code>curve</code>, such as 0.96:</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) raw <span class="sc">/</span> curve,</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
+<p>To use another formula, set <code>curve_rule</code> in <code>course.R</code>. The file has a commented-out line for it, inside <code>list( )</code>. Remove the <code>#</code> and keep the comma at the end. The rule takes the raw scores, from 0 to 1, and returns the curved ones for every exam. This one uses the square root of the score, so a 64 becomes an 80:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>  curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) <span class="fu">sqrt</span>(raw),</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Your rule can also use the <code>curve</code> and <code>plus</code> numbers. For example, this one divides by the top score, which you must enter for every exam as <code>curve</code>, such as 0.96:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>  curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) raw <span class="sc">/</span> curve,</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Try a rule before you adopt it:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">compare_curves</span>(exams, <span class="st">&quot;Exam 1&quot;</span>, <span class="at">curve =</span> <span class="dv">0</span>, <span class="at">plus =</span> <span class="dv">0</span>, <span class="at">scale =</span> course<span class="sc">$</span>scale,</span>
@@ -2893,7 +2890,7 @@ Grades run from 45.2 to 100.</code></pre>
 1 Student, 012  93.5    NA    NA</code></pre>
 </div>
 </div>
-<p>Settle each one, then download again. If the work should count, enter a score in Canvas. <strong>Don’t just remove the excuse:</strong> the blank score would become a zero. If the student really is exempt, work out that grade by hand under your syllabus, because this project doesn’t reweight around excused work. Uploads and the letter file are refused until none are left.</p>
+<p>Settle each one, then download again. If the work should count, enter a score in Canvas. <strong>Don’t just remove the excuse:</strong> the blank score would become a zero. If the student really is exempt, work out that grade by hand under your syllabus, because this project doesn’t reweight around excused work. Then list the student under <code>on_hold</code> in <code>course.R</code>, so you can send everyone else’s, and enter that one grade in Canvas yourself. Uploads and the letter file are refused until every student is settled or on hold.</p>
 <p>In the practice course, <code>practice_score()</code> stands in for entering a score in Canvas. Then download again, and compute the final grades again:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">practice_score</span>(<span class="st">&quot;0000012&quot;</span>, <span class="st">&quot;Syllabus quiz&quot;</span>, <span class="dv">18</span>)</span>

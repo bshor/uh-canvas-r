@@ -49,6 +49,21 @@ check_students <- function(students) {
 has_exams <- function(course) !is.null(course$exams) && nrow(course$exams) > 0
 has_work <- function(course) !is.null(course$other_work) && nrow(course$other_work) > 0
 
+# A mistyped ID in on_hold would release a grade you meant to hold, so it's an error.
+check_hold <- function(students, course) {
+  unknown <- setdiff(course$on_hold, students$student_id)
+  need(length(unknown) == 0,
+       paste0("on_hold lists IDs that aren't in this class: ", toString(unknown),
+              ". Use PeopleSoft IDs, and remove anyone who has left the class."))
+}
+
+# Canvas's own ID for each student, as in the user_id column.
+check_user_id <- function(user_id) {
+  need(length(user_id) > 0, "There are no students in this list.")
+  need(is.numeric(user_id), "Use the user_id column here, not PeopleSoft or CougarNet IDs.")
+  need(!anyNA(user_id) && !anyDuplicated(user_id), "user_id has a missing or repeated ID.")
+}
+
 # Stops with an explanation if a setting in course.R can't be right.
 check_course <- function(course) {
   scale <- course$scale
@@ -103,6 +118,7 @@ check_exams <- function(course) {
        "curve_unexcused_makeups must be TRUE or FALSE.")
   need(is.null(course$curve_rule) || is.function(course$curve_rule),
        "curve_rule must be a function.")
+  need(is.character(excused$student_id), "Put the PeopleSoft IDs in excused in quotes.")
   need(no_blanks(excused$student_id) && !anyDuplicated(excused[c("student_id", "exam")]),
        "excused has a blank ID, or lists a student twice for the same exam.")
   need(all(excused$exam %in% exams$exam),
@@ -238,7 +254,8 @@ exam_grade <- function(raw, use_curve, curve, plus, rule = NULL) {
   on <- use_curve & !is.na(raw) & raw > 0
   need(is.numeric(curved) && length(curved) == length(raw) &&
          all(is.finite(curved[on])) && all(curved[on] >= 0),
-       "curve_rule must return one number, 0 or higher, for each score.")
+       paste("curve_rule must return one number, 0 or higher, for each score.",
+             "If it divides by curve or plus, set that above 0 for every exam."))
   round(100 * if_else(on, pmin(curved, 1), raw), 1)
 }
 
@@ -249,6 +266,7 @@ exam_grade <- function(raw, use_curve, curve, plus, rule = NULL) {
 grade_exams <- function(students, gradebook, course) {
   check_students(students)
   check_course(course)
+  check_hold(students, course)
   need(has_exams(course), "course.R has no exams.")
   note_unknown(course$excused$student_id, students, "excused")
 
@@ -325,6 +343,8 @@ average_exams <- function(grade, course, so_far = FALSE) {
 grade_course <- function(students, gradebook, course, extra_credit = NULL) {
   if (is.null(extra_credit))
     extra_credit <- tibble(student_id = character(), points = numeric())
+  need(is.character(extra_credit$student_id),
+       "extra_credit needs a student_id column of PeopleSoft IDs, read as text.")
   need(no_blanks(extra_credit$student_id) && !anyDuplicated(extra_credit$student_id),
        "extra_credit has a blank ID, or lists a student more than once.")
   need(is.numeric(extra_credit$points) && all(is.finite(extra_credit$points)) &&
@@ -334,6 +354,7 @@ grade_course <- function(students, gradebook, course, extra_credit = NULL) {
 
   check_students(students)
   check_course(course)
+  check_hold(students, course)
   none <- select(students, user_id)
   exams <- if (!has_exams(course)) mutate(none, exams = 0, missed = 0L) else
     grade_exams(students, gradebook, course) |>
@@ -379,6 +400,8 @@ letter_table <- function(letters, scale) {
 # rules as grade_exams(). Students who missed it are left out. `rule` is a different
 # curve to try, as in curve_rule in course.R.
 compare_curves <- function(exams, which_exam, curve, plus, scale, rule = NULL) {
+  need(which_exam %in% exams$exam, paste0("No exam named \"", which_exam, "\". Yours are: ",
+                                          toString(unique(exams$exam))))
   taken <- filter(exams, exam == which_exam, !is.na(raw), !missed)
   if (nrow(taken) == 0) stop("No scores yet for ", which_exam, ".")
   share <- function(letters, first) round(100 * mean(substr(letters, 1, 1) %in% first), 1)
@@ -523,10 +546,8 @@ upload_grades <- function(course_id, column, user_id, grade,
                           record = "data/uploads") {
   need((isTRUE(dry_run) || isFALSE(dry_run)) && (isTRUE(overwrite) || isFALSE(overwrite)),
        "dry_run and overwrite must be TRUE or FALSE.")
-  if (length(user_id) == 0 || length(user_id) != length(grade))
-    stop("user_id and grade must be the same length, and not empty.")
-  if (anyNA(user_id) || anyDuplicated(user_id))
-    stop("user_id has a missing or repeated ID.")
+  check_user_id(user_id)
+  need(length(user_id) == length(grade), "user_id and grade must be the same length.")
   if (!is.numeric(grade) || !all(is.finite(grade)) || any(grade < 0))
     stop("Every grade must be a number, 0 or higher. Resolve missing grades first.")
 
@@ -598,6 +619,8 @@ upload_grades <- function(course_id, column, user_id, grade,
       stop("Canvas didn't confirm grades for: ", toString(failed),
            ". Others may have been saved. Check the Gradebook before posting.")
     message("Canvas confirmed the grades. Check the Gradebook, then post them.")
+  } else {
+    message("Nothing to send: Canvas already has these grades.")
   }
   plan
 }
@@ -621,8 +644,7 @@ send_message <- function(course_id, user_id, subject, body, copy = NULL, dry_run
   need(is.character(subject) && length(subject) == 1 && no_blanks(subject) &&
          nchar(subject) <= 255, "Give one subject, up to 255 characters.")
   need(is.character(body) && length(body) == 1 && no_blanks(body), "Give one message.")
-  need(length(user_id) > 0 && !anyNA(user_id) && !anyDuplicated(user_id),
-       "user_id is empty, or has a missing or repeated ID.")
+  check_user_id(user_id)
   need(length(user_id) <= 100,
        "That's over 100 students. Use post_announcement() to reach a whole class.")
 

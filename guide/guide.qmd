@@ -43,11 +43,16 @@ source("practice.R")
 This sets up the same made-up course the guide uses, with 200 students, and a pretend
 Canvas on your computer. Then work through `workflow.R`. Uploads, messages, and
 announcements all seem to go out, even with `dry_run = FALSE`, but **nothing reaches
-Canvas**. Two students are left for you to sort out: Student 009 missed an exam, and
-Student 012 is excused from the syllabus quiz.
+Canvas**. Two students are left for you to sort out: Student 009 missed an exam and
+two quizzes, and Student 012 is excused from the syllabus quiz.
 
 Do this before you edit `course.R`, because the practice course matches the example
-settings. **Restart R when you're done,** or you'll still be using the pretend Canvas.
+settings. **When you're done, restart R, delete the `data` folder, and start again from
+a fresh copy of `course-example.R`.** Otherwise you could mix practice files with real
+ones.
+
+The two examples below that use a survey and an AccessUH roster are for your own files,
+so they won't run in the practice course.
 
 # Set up once
 
@@ -340,21 +345,20 @@ letter_table(exam1$letter, course$scale)
 
 ## Use a different curve
 
-To use another formula, add a `curve_rule` to `course.R`. It takes the raw scores,
-from 0 to 1, and returns the curved ones. It applies to every exam. This one uses
-the square root of the score, so a 64 becomes an 80:
+To use another formula, set `curve_rule` in `course.R`. The file has a commented-out
+line for it, inside `list( )`. Remove the `#` and keep the comma at the end. The rule
+takes the raw scores, from 0 to 1, and returns the curved ones for every exam. This one
+uses the square root of the score, so a 64 becomes an 80:
 
-```{r}
-#| eval: false
-curve_rule = function(raw, curve, plus) sqrt(raw),
+```r
+  curve_rule = function(raw, curve, plus) sqrt(raw),
 ```
 
 Your rule can also use the `curve` and `plus` numbers. For example, this one divides
-by the top score, which you enter for each exam as `curve`, such as 0.96:
+by the top score, which you must enter for every exam as `curve`, such as 0.96:
 
-```{r}
-#| eval: false
-curve_rule = function(raw, curve, plus) raw / curve,
+```r
+  curve_rule = function(raw, curve, plus) raw / curve,
 ```
 
 Try a rule before you adopt it:
@@ -511,8 +515,10 @@ filter(final, is.na(final)) |> select(student, exams, other, final)
 Settle each one, then download again. If the work should count, enter a score in
 Canvas. **Don't just remove the excuse:** the blank score would become a zero. If the
 student really is exempt, work out that grade by hand under your syllabus, because
-this project doesn't reweight around excused work. Uploads and the letter file are
-refused until none are left.
+this project doesn't reweight around excused work. Then list the student under
+`on_hold` in `course.R`, so you can send everyone else's, and enter that one grade in
+Canvas yourself. Uploads and the letter file are refused until every student is settled
+or on hold.
 
 In the practice course, `practice_score()` stands in for entering a score in Canvas.
 Then download again, and compute the final grades again:

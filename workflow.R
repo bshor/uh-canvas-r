@@ -50,13 +50,15 @@ upload_grades(course$id, column, ready$user_id, ready$grade)
 # Run step 1 again first, so late scores and new students are included. Set closed to
 # TRUE in course.R for everything that's over, so blank scores count as zero.
 source("course.R")
-# extra <- readr::read_csv("data/extra.csv", col_types = "cd")  # student_id, points
-final <- grade_course(students, gradebook, course)   # extra_credit = extra
+extra <- NULL   # or: readr::read_csv("data/extra.csv", col_types = "cd")  # student_id, points
+final <- grade_course(students, gradebook, course, extra_credit = extra)
 letter_table(final$letter, course$scale)
 filter(final, missed > 0)
-filter(final, is.na(final))   # must be empty before you send anything
+filter(final, is.na(final))   # settle these in Canvas, or put them on_hold, before you send
+# In the practice course, settle a score like this, and then download again:
+# practice_score("0000012", "Syllabus quiz", 18)
 
-explain_grade(final$student_id[1], students, gradebook, course)   # check a few this way
+explain_grade(final$student_id[1], students, gradebook, course, extra)   # check a few this way
 
 ready <- not_held(final)
 upload_grades(course$id, "Final grade", ready$user_id, ready$final)   # send as in step 3
