@@ -11,7 +11,8 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 - Match Canvas, PeopleSoft, and CougarNet IDs, and add the AccessUH roster.
 
 **Exams**
-- Compare several curves side by side before you choose one.
+- Use a flat curve, a square-root curve, both, or your own formula, and compare the
+  results side by side before you choose.
 - Treat makeups separately, and curve only the ones you excuse.
 
 **Final grades**
@@ -82,7 +83,8 @@ Then open `workflow.R` and start at the top.
 ## How grades are computed
 
 - **Curve:** `raw + curve * sqrt(1 - raw) + plus`, with scores as proportions
-  and a maximum of 1. Set both numbers to 0 for no curve.
+  and a maximum of 1. Set both numbers to 0 for no curve, or only `curve` to 0 for a
+  flat one. For another formula, set `curve_rule` in `course.R`.
 - **Makeups:** an exam taken after `last_day` is a makeup. It's curved only if
   you list the student under `excused`.
 - **Missed work** counts as zero once you set `closed` to `TRUE` for it in

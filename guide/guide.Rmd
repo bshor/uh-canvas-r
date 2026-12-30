@@ -89,7 +89,9 @@ source("course-example.R")
 course$exams
 ```
 
-The example also has a letter scale. Each number is the lowest score for that letter,
+## Choose a letter scale
+
+The example uses this plus and minus scale. Each number is the lowest score for that letter,
 and anything below the last one is an F:
 
 ```{r}
@@ -268,9 +270,18 @@ as regular exams, not makeups.
 
 ## Choose a curve
 
-The curve is `raw + curve * sqrt(1 - raw) + plus`. `curve` helps low scores the
-most, and `plus` adds the same amount to everyone. A zero stays a zero. Compare
-some options:
+The standard curve is `raw + curve * sqrt(1 - raw) + plus`, with scores from 0 to 1.
+Set `curve` and `plus` for each exam in `course.R`:
+
+| Curve | `curve` | `plus` | Effect |
+|---|---|---|---|
+| None | 0 | 0 | Grades match the raw scores |
+| Flat | 0 | 0.05 | Adds 5 points for everyone |
+| Square root | 0.1 | 0 | Helps low scores the most |
+| Both | 0.1 | 0.05 | Does both |
+
+Whatever the curve, a zero stays a zero, and nothing goes above 100. Compare some
+options:
 
 ```{r}
 compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
@@ -289,6 +300,30 @@ course$exams$plus  <- 0.05
 exams <- grade_exams(students, gradebook, course)
 exam1 <- filter(exams, exam == "Exam 1", !is.na(grade), !missed)
 letter_table(exam1$letter, course$scale)
+```
+
+## Use a different curve
+
+To use another formula, add a `curve_rule` to `course.R`. It takes the raw scores,
+from 0 to 1, and returns the curved ones. It applies to every exam. This one uses
+the square root of the score, so a 64 becomes an 80:
+
+```{r, eval=FALSE}
+curve_rule = function(raw, curve, plus) sqrt(raw),
+```
+
+Your rule can also use the `curve` and `plus` numbers. For example, this one divides
+by the top score, which you enter for each exam as `curve`, such as 0.96:
+
+```{r, eval=FALSE}
+curve_rule = function(raw, curve, plus) raw / curve,
+```
+
+Try a rule before you adopt it:
+
+```{r}
+compare_curves(exams, "Exam 1", curve = 0, plus = 0, scale = course$scale,
+               rule = function(raw, curve, plus) sqrt(raw))
 ```
 
 ## Excuse a makeup
@@ -466,6 +501,7 @@ goes further.
 | "doesn't match the points possible" | Correct `max` in `course.R`, or the points in Canvas. |
 | "closed column" | Add `closed` to `exams` and `other_work`, as in `course-example.R`. |
 | A final grade is `NA` | Some work is blank and not marked `closed`, or is excused or ungraded in Canvas. |
+| "curve_rule must" | Your `curve_rule` has to be a function that returns one number for each score. |
 | "add up to 1" | Check `exam_weights`, `exam_share`, and the `other_work` shares. |
 | Every grade is `NA` | Nobody has a score yet, or an assignment ID in `course.R` is wrong. |
 

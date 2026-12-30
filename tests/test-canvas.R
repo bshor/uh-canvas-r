@@ -40,6 +40,27 @@ test_that("letters change exactly at the cutoffs", {
                c("A", "A", "A-", "A-", "D-", "F", "F"))
 })
 
+test_that("flat and custom curves work, with the same limits", {
+  exam1 <- function(course) filter(grade_exams(students, gradebook, course), exam == "Exam 1")
+  exam2 <- function(course) filter(grade_exams(students, gradebook, course), exam == "Exam 2")
+  course$exams$curve <- 0                                     # a flat 5 points
+  expect_equal(exam1(course)$grade, c(69, 64, 100))           # 64 is an unexcused makeup
+  expect_equal(exam2(course)$grade, c(85, 85, 0))             # a missed exam stays 0
+  course$curve_rule <- function(raw, curve, plus) sqrt(raw)
+  expect_equal(exam1(course)$grade, c(80, 64, 100))
+  course$curve_rule <- function(raw, curve, plus) raw + 0.3   # missed stays 0, top is 100
+  expect_equal(exam2(course)$grade, c(100, 100, 0))
+  shown <- compare_curves(grade_exams(students, gradebook, course), "Exam 1", 0, 0,
+                          course$scale, rule = \(raw, curve, plus) sqrt(raw))
+  expect_equal(shown$median, 80)
+  course$curve_rule <- function(raw, curve, plus) mean(raw)
+  expect_error(exam1(course), "one number")
+  course$curve_rule <- function(raw, curve, plus) raw - 2
+  expect_error(exam1(course), "one number")
+  course$curve_rule <- "sqrt"
+  expect_error(check_course(course), "must be a function")
+})
+
 test_that("another letter scale works", {
   course$scale <- c("A" = 90, "B" = 80, "C" = 70, "D" = 60)
   final <- grade_course(students, gradebook, course)

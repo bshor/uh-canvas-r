@@ -13,13 +13,18 @@ course <- list(
   # last_day:      last regular exam day; anything later is a makeup
   # closed:        TRUE once every makeup and extension is over. Blank scores then
   #                count as zero. Until then, those students have no final grade.
-  # curve, plus:   raw + curve * sqrt(1 - raw) + plus. Use 0 and 0 for no curve.
+  # curve, plus:   raw + curve * sqrt(1 - raw) + plus, with scores from 0 to 1.
+  #                No curve: 0 and 0. A flat 5 points for everyone: 0 and 0.05.
   exams = tribble(
     ~exam,    ~assignment_id, ~max, ~last_day,    ~closed, ~curve, ~plus,
     "Exam 1", 1001,           50,   "2027-02-18", FALSE,   0,      0,
     "Exam 2", 1002,           50,   "2027-03-25", FALSE,   0,      0,
     "Exam 3", 1003,           50,   "2027-04-29", FALSE,   0,      0
   ),
+
+  # Optional: a different curve for every exam. Scores run from 0 to 1. This one
+  # replaces each score with its square root, so a 64 becomes an 80.
+  # curve_rule = function(raw, curve, plus) sqrt(raw),
 
   # Weights from each student's best exam to worst. Use equal weights for a
   # plain average. A missed exam counts as zero once it's closed.

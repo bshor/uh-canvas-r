@@ -1567,8 +1567,10 @@ course$exams</code></pre>
 ## 1 Exam 1          1001    50 2027-02-18 FALSE      0     0
 ## 2 Exam 2          1002    50 2027-03-25 FALSE      0     0
 ## 3 Exam 3          1003    50 2027-04-29 FALSE      0     0</code></pre>
-<p>The example also has a letter scale. Each number is the lowest score
-for that letter, and anything below the last one is an F:</p>
+<div id="choose-a-letter-scale" class="section level2">
+<h2>Choose a letter scale</h2>
+<p>The example uses this plus and minus scale. Each number is the lowest
+score for that letter, and anything below the last one is an F:</p>
 <pre class="r"><code>course$scale</code></pre>
 <pre><code>##  A A- B+  B B- C+  C C- D+  D D- 
 ## 94 90 87 84 80 77 74 70 67 64 61</code></pre>
@@ -1577,6 +1579,7 @@ set of letters and cutoffs works, such as
 <code>c(&quot;A&quot; = 90, &quot;B&quot; = 80, &quot;C&quot; = 70, &quot;D&quot; = 60)</code>. Final grades are
 rounded to two decimals, not to whole numbers, so a 93.99 is an A- on
 the example scale.</p>
+</div>
 </div>
 <div id="download-students-and-grades" class="section level1">
 <h1>Download students and grades</h1>
@@ -1826,10 +1829,48 @@ exam1 |&gt; select(student, raw, grade, letter, makeup) |&gt; head(6)</code></pr
 counts them as regular exams, not makeups.</p>
 <div id="choose-a-curve" class="section level2">
 <h2>Choose a curve</h2>
-<p>The curve is <code>raw + curve * sqrt(1 - raw) + plus</code>.
-<code>curve</code> helps low scores the most, and <code>plus</code> adds
-the same amount to everyone. A zero stays a zero. Compare some
-options:</p>
+<p>The standard curve is
+<code>raw + curve * sqrt(1 - raw) + plus</code>, with scores from 0 to
+1. Set <code>curve</code> and <code>plus</code> for each exam in
+<code>course.R</code>:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Curve</th>
+<th><code>curve</code></th>
+<th><code>plus</code></th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>None</td>
+<td>0</td>
+<td>0</td>
+<td>Grades match the raw scores</td>
+</tr>
+<tr class="even">
+<td>Flat</td>
+<td>0</td>
+<td>0.05</td>
+<td>Adds 5 points for everyone</td>
+</tr>
+<tr class="odd">
+<td>Square root</td>
+<td>0.1</td>
+<td>0</td>
+<td>Helps low scores the most</td>
+</tr>
+<tr class="even">
+<td>Both</td>
+<td>0.1</td>
+<td>0.05</td>
+<td>Does both</td>
+</tr>
+</tbody>
+</table>
+<p>Whatever the curve, a zero stays a zero, and nothing goes above 100.
+Compare some options:</p>
 <pre class="r"><code>compare_curves(exams, &quot;Exam 1&quot;, curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
                scale = course$scale)</code></pre>
 <pre><code>## # A tibble: 6 × 5
@@ -1868,6 +1909,25 @@ letter_table(exam1$letter, course$scale)</code></pre>
 ## 10 D          7     3.5
 ## 11 D-        12     6  
 ## 12 F         21    10.5</code></pre>
+</div>
+<div id="use-a-different-curve" class="section level2">
+<h2>Use a different curve</h2>
+<p>To use another formula, add a <code>curve_rule</code> to
+<code>course.R</code>. It takes the raw scores, from 0 to 1, and returns
+the curved ones. It applies to every exam. This one uses the square root
+of the score, so a 64 becomes an 80:</p>
+<pre class="r"><code>curve_rule = function(raw, curve, plus) sqrt(raw),</code></pre>
+<p>Your rule can also use the <code>curve</code> and <code>plus</code>
+numbers. For example, this one divides by the top score, which you enter
+for each exam as <code>curve</code>, such as 0.96:</p>
+<pre class="r"><code>curve_rule = function(raw, curve, plus) raw / curve,</code></pre>
+<p>Try a rule before you adopt it:</p>
+<pre class="r"><code>compare_curves(exams, &quot;Exam 1&quot;, curve = 0, plus = 0, scale = course$scale,
+               rule = function(raw, curve, plus) sqrt(raw))</code></pre>
+<pre><code>## # A tibble: 1 × 5
+##   curve  plus median     A    DF
+##   &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
+## 1     0     0   82.5  17.5  10.5</code></pre>
 </div>
 <div id="excuse-a-makeup" class="section level2">
 <h2>Excuse a makeup</h2>
@@ -2111,11 +2171,16 @@ Canvas.</td>
 or ungraded in Canvas.</td>
 </tr>
 <tr class="odd">
+<td>“curve_rule must”</td>
+<td>Your <code>curve_rule</code> has to be a function that returns one
+number for each score.</td>
+</tr>
+<tr class="even">
 <td>“add up to 1”</td>
 <td>Check <code>exam_weights</code>, <code>exam_share</code>, and the
 <code>other_work</code> shares.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Every grade is <code>NA</code></td>
 <td>Nobody has a score yet, or an assignment ID in <code>course.R</code>
 is wrong.</td>

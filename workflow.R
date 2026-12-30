@@ -27,7 +27,7 @@ letter_table(exam1$letter, course$scale)
 
 # Try other curves, then put your choice in course.R and start step 2 again.
 compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
-               scale = course$scale)
+               scale = course$scale, rule = course$curve_rule)
 
 # ---- 3. Send curved exam grades ----
 
