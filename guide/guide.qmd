@@ -1,6 +1,8 @@
 ---
 title: "Running a UH course with Canvas and R"
 author: "Boris Shor"
+date: today
+date-format: long
 format:
   html:
     toc: true
