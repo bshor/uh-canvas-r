@@ -177,7 +177,8 @@ gradebook <- rcanvas::get_course_gradebook(course$id)
 
 This also makes the folder where your files are saved. The first download takes a
 minute or two for a large class. `workflow.R` shows how to save it and later fetch
-only what changed.
+only what changed. **Do your final download before the course's end date in Canvas.**
+After that, Canvas may return an empty gradebook.
 
 ```{r}
 #| include: false
@@ -673,6 +674,7 @@ goes further.
 | "Not active students" | An ID isn't an active student in this course. Use `user_id`, not the PeopleSoft ID. |
 | "Couldn't confirm the message" | Look in your Canvas Inbox before sending again, so nobody gets it twice. |
 | "add up to 1" | Check `exam_weights`, `exam_share`, and `work_shares`. |
+| "The gradebook is empty" | The course may have ended in Canvas. Use the copy you saved earlier, or check the course ID and download again. |
 | Every grade is `NA` | Nobody has a score yet, or an assignment's name in `course.R` is wrong. |
 
 # Protect student records

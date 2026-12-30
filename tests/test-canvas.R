@@ -169,6 +169,11 @@ test_that("assignments are found by name", {
   expect_error(grade_exams(students, same, course), "More than one assignment in Canvas")
 })
 
+test_that("an empty gradebook is explained", {
+  expect_error(grade_exams(students, gradebook[0, ], course), "gradebook is empty")
+  expect_error(not_scored(students, tibble(), "Exam 1"), "gradebook is empty")
+})
+
 test_that("repeated records and unreadable dates are refused", {
   expect_error(grade_exams(students, bind_rows(gradebook, gradebook[1, ]), course), "repeats")
   expect_error(grade_exams(students, change(1, 1001, submitted_at = "Feb 18"), course), "time")

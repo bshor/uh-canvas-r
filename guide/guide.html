@@ -2414,7 +2414,7 @@ vertical-align: -.125em;
 <span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>students  <span class="ot">&lt;-</span> <span class="fu">get_students</span>(course<span class="sc">$</span>id)</span>
 <span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> rcanvas<span class="sc">::</span><span class="fu">get_course_gradebook</span>(course<span class="sc">$</span>id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>This also makes the folder where your files are saved. The first download takes a minute or two for a large class. <code>workflow.R</code> shows how to save it and later fetch only what changed.</p>
+<p>This also makes the folder where your files are saved. The first download takes a minute or two for a large class. <code>workflow.R</code> shows how to save it and later fetch only what changed. <strong>Do your final download before the course’s end date in Canvas.</strong> After that, Canvas may return an empty gradebook.</p>
 </section>
 <section id="know-your-ids" class="level1">
 <h1>Know your IDs</h1>
@@ -3113,6 +3113,10 @@ I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?</code></pre>
 <td>Check <code>exam_weights</code>, <code>exam_share</code>, and <code>work_shares</code>.</td>
 </tr>
 <tr class="odd">
+<td>“The gradebook is empty”</td>
+<td>The course may have ended in Canvas. Use the copy you saved earlier, or check the course ID and download again.</td>
+</tr>
+<tr class="even">
 <td>Every grade is <code>NA</code></td>
 <td>Nobody has a score yet, or an assignment’s name in <code>course.R</code> is wrong.</td>
 </tr>

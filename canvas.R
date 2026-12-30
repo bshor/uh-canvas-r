@@ -178,6 +178,10 @@ check_max <- function(rows, gradebook) {
 
 # Canvas's records for some assignments, found by name.
 records_for <- function(names, gradebook) {
+  need(is.data.frame(gradebook) && nrow(gradebook) > 0 && "score" %in% names(gradebook),
+       paste("The gradebook is empty. If the course's end date has passed, Canvas may no",
+             "longer return scores this way. Otherwise, check the course ID and download",
+             "again."))
   records <- mutate(gradebook, assignment = trimws(assignment_name)) |>
     filter(assignment %in% trimws(names))
   shared <- distinct(records, assignment, assignment_id) |> count(assignment) |> filter(n > 1)
