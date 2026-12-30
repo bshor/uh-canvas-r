@@ -32,9 +32,10 @@ made-up class from setup to final grades.
    remotes::install_github("daranzolin/rcanvas")
    ```
 
-3. **Get a Canvas token.** In Canvas, go to **Account > Settings > New Access
-   Token**. At UH, an administrator has to approve it, and it expires after at
-   most 90 days, so check that it will last through final grades.
+3. **Get a Canvas token.** Email canvas@uh.edu and ask for a Canvas API token.
+   Say what it's for and whether you need to upload grades. When it arrives,
+   activate it in Canvas under **Account > Settings**; it won't work until you
+   do. Tokens last 90 days, so ask for a new one before yours runs out.
 
 4. **Save the token.** Run `file.edit("~/.Renviron")`, add this line, save, and
    restart R:

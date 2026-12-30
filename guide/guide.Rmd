@@ -41,9 +41,14 @@ remotes::install_github("daranzolin/rcanvas")
 
 ## Get a Canvas token
 
-A token lets R act as you in Canvas. In Canvas, go to **Account > Settings > New
-Access Token**. At UH, an administrator has to approve it, and it lasts at most
-90 days. Plan for a renewal if it would expire before final grades.
+A token lets R act as you in Canvas. At UH, the Canvas office creates it for you:
+
+1. Email canvas@uh.edu and ask for a Canvas API token. Say what it's for and
+   whether you need to upload grades.
+2. When it arrives, activate it in Canvas under **Account > Settings**. It won't
+   work until you do.
+3. Tokens last 90 days. Ask for a new one before yours runs out, especially if
+   that would happen before final grades.
 
 Run `file.edit("~/.Renviron")`, add the line below, save, and restart R:
 
@@ -62,7 +67,7 @@ rcanvas::get_course_list() |> select(id, name)
 ```
 
 If you see your courses, everything works. An "Unauthorized" or 401 error means
-the token is wrong, expired, or not approved yet.
+the token is wrong, expired, or not activated yet.
 
 # Describe your course
 
@@ -253,7 +258,7 @@ goes further.
 
 | You see | What to do |
 |---|---|
-| Unauthorized, or 401 | Your token is wrong, expired, or not approved. Get a new one, update `.Renviron`, and restart R. |
+| Unauthorized, or 401 | Your token is wrong, expired, or not activated. Activate it in Canvas under Account > Settings, or ask for a new one, update `.Renviron`, and restart R. |
 | "Set CANVAS_API_KEY" | R can't find the token. Check `.Renviron` and restart R. |
 | "is a quiz" | Upload to a separate 100-point column, not the quiz itself. |
 | "Publish ... first" | Canvas accepts grades only for published assignments. |
