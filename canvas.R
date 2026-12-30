@@ -3,6 +3,10 @@
 
 library(dplyr)
 
+# Stops with `problem` unless `ok` is TRUE.
+need <- function(ok, problem) if (!isTRUE(ok)) stop(problem, call. = FALSE)
+no_blanks <- function(x) !anyNA(x) && all(trimws(x) != "")
+
 # ---- Connect ----------------------------------------------------------------
 
 # Reads your token from the CANVAS_API_KEY environment variable (see README).
@@ -18,33 +22,49 @@ connect_canvas <- function(domain = "https://canvas.uh.edu") {
 # One row per student. user_id is Canvas's own ID, student_id is the PeopleSoft ID,
 # and cougarnet is the CougarNet login. The guide explains which to use when.
 get_students <- function(course_id) {
-  everyone <- rcanvas::get_course_items(course_id, "students") |>
-    distinct(user_id = id, student = sortable_name, student_id = sis_user_id,
+  everyone <- rcanvas::get_course_items(course_id, "students")
+  if (!"integration_id" %in% names(everyone)) everyone$integration_id <- NA_character_
+  everyone <- everyone |>
+    distinct(user_id = id, student = sortable_name, student_id = trimws(sis_user_id),
              cougarnet = integration_id)
-  students <- filter(everyone, !is.na(student_id), student_id != "")
-  if (anyDuplicated(students$user_id) || anyDuplicated(students$student_id))
-    stop("Two students share an ID. Check the roster in Canvas.")
-  skipped <- setdiff(everyone$student, students$student)
-  if (length(skipped) > 0)
-    message("Skipped, no PeopleSoft ID: ", paste(skipped, collapse = "; "))
+  no_id <- is.na(everyone$student_id) | everyone$student_id == ""
+  if (any(no_id))
+    message("Skipped, no PeopleSoft ID: ", paste(everyone$student[no_id], collapse = "; "))
+  students <- everyone[!no_id, ]
+  check_students(students)
   students
 }
 
 # ---- Check ------------------------------------------------------------------
 
+# A repeated student would get a wrong grade, so there must be one row for each.
+check_students <- function(students) {
+  need(nrow(students) > 0, "There are no students.")
+  for (id in c("user_id", "student_id"))
+    need(no_blanks(students[[id]]) && !anyDuplicated(students[[id]]),
+         paste0("Two students share an ID, or one is blank, in ", id, ". ",
+                "If you joined another table to students, it may have repeated rows."))
+}
+
 # Stops with an explanation if a setting in course.R can't be right.
 check_course <- function(course) {
-  need <- function(ok, problem) if (!isTRUE(ok)) stop(problem, call. = FALSE)
   exams <- course$exams
   other <- course$other_work
+  excused <- course$excused
+  scale <- course$scale
   shares <- c(course$exam_share, other$share)
   day <- as.Date(exams$last_day, format = "%Y-%m-%d")
 
-  need(!anyDuplicated(exams$exam), "Each exam needs its own name.")
+  need(no_blanks(exams$exam) && !anyDuplicated(exams$exam), "Each exam needs its own name.")
   need(!anyDuplicated(c(exams$assignment_id, other$assignment_id)),
        "An assignment ID is listed twice in course.R.")
-  need(all(c(exams$max, other$max) > 0), "Every max must be above 0.")
-  need(all(c(exams$curve, exams$plus) >= 0), "curve and plus can't be negative.")
+  need(all(is.finite(c(exams$max, other$max)) & c(exams$max, other$max) > 0),
+       "Every max must be a number above 0.")
+  need(all(is.finite(c(exams$curve, exams$plus)) & c(exams$curve, exams$plus) >= 0),
+       "curve and plus must be numbers, 0 or higher.")
+  need(is.logical(exams[["closed"]]) && !anyNA(exams[["closed"]]) &&
+         (nrow(other) == 0 || is.logical(other[["closed"]]) && !anyNA(other[["closed"]])),
+       "exams and other_work need a closed column of TRUE or FALSE.")
   need(!anyNA(day), "Write each last_day like \"2027-02-18\".")
   need(course$timezone %in% OlsonNames(), "timezone isn't one R knows.")
   need(length(course$exam_weights) == nrow(exams),
@@ -53,33 +73,58 @@ check_course <- function(course) {
        "exam_weights must be 0 or more and add up to 1.")
   need(all(shares >= 0) && isTRUE(all.equal(sum(shares), 1)),
        "exam_share and the other_work shares must be 0 or more and add up to 1.")
-  need(!anyDuplicated(course$excused), "excused lists the same exam twice.")
-  need(all(course$excused$exam %in% exams$exam),
+  need(no_blanks(excused$student_id) && !anyDuplicated(excused[c("student_id", "exam")]),
+       "excused has a blank ID, or lists a student twice for the same exam.")
+  need(all(excused$exam %in% exams$exam),
        "excused names an exam that isn't in the exams table.")
-  need(!is.null(names(course$scale)) && !anyDuplicated(course$scale),
-       "scale needs a name and a different cutoff for each letter.")
+  need(is.numeric(scale) && all(is.finite(scale)) && !anyDuplicated(scale) &&
+         !is.null(names(scale)) && no_blanks(names(scale)) && !anyDuplicated(names(scale)),
+       "scale needs a different letter and a different number for each cutoff.")
 }
 
-# Adds Canvas's record of each assignment. `points` is the score, 0 for work
-# never turned in, and NA if it's unresolved: excused in Canvas, waiting to be
-# graded, resubmitted since grading, not assigned, or not yet given to anyone.
+# Stops if a max in course.R differs from the points possible in Canvas.
+check_max <- function(rows, gradebook) {
+  in_canvas <- attr(gradebook, "canvas_assignments")
+  if (is.null(in_canvas)) return(invisible())
+  wrong <- distinct(rows, assignment_id, max) |>
+    inner_join(select(in_canvas, assignment_id = id, name, points_possible),
+               by = "assignment_id") |>
+    filter(abs(max - points_possible) > 0.001)
+  need(nrow(wrong) == 0,
+       paste0("max in course.R doesn't match the points possible in Canvas: ",
+              paste0(wrong$name, " is ", wrong$points_possible, " in Canvas", collapse = "; ")))
+}
+
+# Adds Canvas's record of each assignment. `points` is the score, or NA if it's
+# unresolved: excused in Canvas, waiting to be graded, resubmitted since grading,
+# or not assigned. `absent` marks work never turned in, including work Canvas gave
+# an automatic zero for being missing. It's NA until you set `closed` to TRUE in
+# course.R, and 0 after that.
 add_points <- function(rows, gradebook) {
+  check_max(rows, gradebook)
   records <- gradebook |>
     filter(assignment_id %in% rows$assignment_id) |>
     select(user_id, assignment_id, score, submitted_at, workflow_state,
-           canvas_excused = excused, current = grade_matches_current_submission)
+           canvas_excused = excused, current = grade_matches_current_submission,
+           any_of(c(canvas_missing = "missing")))
+  if (!"canvas_missing" %in% names(records)) records$canvas_missing <- NA
   if (anyDuplicated(records[c("user_id", "assignment_id")]))
     stop("The gradebook repeats a submission. Download it again.")
 
   rows <- rows |>
     left_join(records, by = c("user_id", "assignment_id")) |>
     mutate(given = any(!is.na(score)), .by = assignment_id) |>
-    mutate(points = case_when(
-      !given | is.na(workflow_state) | coalesce(canvas_excused, FALSE) ~ NA,
-      workflow_state == "pending_review" | !coalesce(current, TRUE) ~ NA,
-      !is.na(score) ~ score,
-      is.na(submitted_at) ~ 0
-    ))
+    mutate(
+      absent = is.na(submitted_at) &
+        ((is.na(score) & workflow_state %in% "unsubmitted") |
+           (score %in% 0 & canvas_missing %in% TRUE)),
+      points = case_when(
+        !given | is.na(workflow_state) | coalesce(canvas_excused, FALSE) ~ NA,
+        workflow_state == "pending_review" | !coalesce(current, TRUE) ~ NA,
+        absent ~ if_else(closed, 0, NA),
+        .default = score
+      )
+    )
   if (any(rows$points < 0 | rows$points > rows$max, na.rm = TRUE))
     warning("Some scores are below 0 or above max. Check max in course.R.")
   rows
@@ -110,19 +155,22 @@ exam_grade <- function(raw, use_curve, curve, plus) {
   round(100 * if_else(use_curve, curve_score(raw, curve, plus), raw), 1)
 }
 
-# One row per student per exam. A missed exam has grade 0 and `missed` TRUE. An
-# unresolved one has grade NA (see add_points). An exam taken after `last_day` is
-# a makeup, which is curved only if the student is listed in `excused`.
+# One row per student per exam. Once an exam is closed, a student who never took it
+# has grade 0 and `missed` TRUE. Unresolved work has grade NA (see add_points). An
+# exam taken after `last_day` is a makeup, which is curved only if the student is
+# listed in `excused`.
 grade_exams <- function(students, gradebook, course) {
+  check_students(students)
   check_course(course)
   note_unknown(course$excused$student_id, students, "excused")
 
   exams <- cross_join(students, course$exams) |>
     add_points(gradebook) |>
-    left_join(mutate(course$excused, excused = TRUE), by = c("student_id", "exam")) |>
+    left_join(transmute(course$excused, student_id, exam, excused = TRUE),
+              by = c("student_id", "exam")) |>
     mutate(
       raw = points / max,
-      missed = !is.na(points) & is.na(score),
+      missed = absent & !is.na(points),
       taken_on = as.Date(as.POSIXct(submitted_at, "UTC", "%Y-%m-%dT%H:%M:%SZ"),
                          tz = course$timezone),
       makeup = coalesce(taken_on > as.Date(last_day), FALSE),
@@ -132,7 +180,7 @@ grade_exams <- function(students, gradebook, course) {
     )
   if (any(!is.na(exams$submitted_at) & is.na(exams$taken_on)))
     stop("Canvas sent a submission time this code can't read.")
-  undated <- sum(!is.na(exams$score) & is.na(exams$taken_on))
+  undated <- sum(!is.na(exams$points) & !exams$missed & is.na(exams$taken_on))
   if (undated > 0)
     message(undated, " scores have no submission date (paper exams, for example), ",
             "so they count as regular exams, not makeups.")
@@ -146,8 +194,11 @@ grade_exams <- function(students, gradebook, course) {
 grade_course <- function(students, gradebook, course, extra_credit = NULL) {
   if (is.null(extra_credit))
     extra_credit <- tibble(student_id = character(), points = numeric())
-  if (anyDuplicated(extra_credit$student_id))
-    stop("extra_credit lists a student more than once.")
+  need(no_blanks(extra_credit$student_id) && !anyDuplicated(extra_credit$student_id),
+       "extra_credit has a blank ID, or lists a student more than once.")
+  need(is.numeric(extra_credit$points) && all(is.finite(extra_credit$points)) &&
+         all(extra_credit$points >= 0),
+       "Every extra_credit entry needs points, 0 or higher.")
   note_unknown(extra_credit$student_id, students, "extra_credit")
 
   exams <- grade_exams(students, gradebook, course) |>
@@ -172,7 +223,8 @@ grade_course <- function(students, gradebook, course, extra_credit = NULL) {
   unresolved <- sum(is.na(final$final))
   if (unresolved > 0)
     message(unresolved, " students have no final grade yet, because some work is ",
-            "ungraded, excused in Canvas, or not given. See filter(final, is.na(final)).")
+            "ungraded, excused in Canvas, or not closed in course.R. ",
+            "See filter(final, is.na(final)).")
   final
 }
 
@@ -209,6 +261,11 @@ compare_curves <- function(exams, which_exam, curve, plus, scale) {
 # already in Canvas also needs overwrite = TRUE.
 upload_grades <- function(course_id, assignment_id, user_id, grade,
                           dry_run = TRUE, overwrite = FALSE) {
+  need(length(course_id) == 1 && length(assignment_id) == 1 &&
+         !is.na(course_id) && !is.na(assignment_id),
+       "Give one course ID and one assignment ID.")
+  need((isTRUE(dry_run) || isFALSE(dry_run)) && (isTRUE(overwrite) || isFALSE(overwrite)),
+       "dry_run and overwrite must be TRUE or FALSE.")
   if (length(user_id) == 0 || length(user_id) != length(grade))
     stop("user_id and grade must be the same length, and not empty.")
   if (anyNA(user_id) || anyDuplicated(user_id))
@@ -222,13 +279,20 @@ upload_grades <- function(course_id, assignment_id, user_id, grade,
       !identical(column$grading_type, "points") || !isTRUE(column$points_possible == 100))
     stop(column$name, " isn't a grade-only column. Use an assignment with ",
          "\"No Submission\", graded in points, out of 100.")
+  if (!isTRUE(column$omit_from_final_grade))
+    stop("In Canvas, edit ", column$name, " and check \"Do not count this assignment ",
+         "towards the final grade\" first.")
   if (!isTRUE(column$published)) stop("Publish ", column$name, " in Canvas first.")
   if (!isTRUE(column$post_manually))
     stop("Students would see these grades at once. In the Canvas Gradebook, set ",
          column$name, "'s Grade Posting Policy to Manually first.")
 
-  current <- rcanvas::get_course_submissions(course_id, assignment_ids = assignment_id) |>
-    select(user_id, current = score, excused, posted_at)
+  current <- rcanvas::get_course_submissions(course_id, assignment_ids = assignment_id)
+  if (!"entered_score" %in% names(current)) current$entered_score <- current$score
+  if (anyDuplicated(current$user_id) || any(current$assignment_id != assignment_id))
+    stop("Canvas returned unexpected records for ", column$name, ". Try again.")
+  adjusted <- sum(abs(current$score - current$entered_score) > 0.001, na.rm = TRUE)
+  current <- select(current, user_id, current = entered_score, excused, posted_at)
   plan <- tibble(user_id, new = grade) |> left_join(current, by = "user_id")
   unknown <- setdiff(user_id, current$user_id)
   if (length(unknown) > 0)
@@ -242,9 +306,15 @@ upload_grades <- function(course_id, assignment_id, user_id, grade,
     mutate(visible = !is.na(posted_at)) |>
     select(user_id, current, new, visible)
   replaced <- sum(!is.na(plan$current))
-  message(column$name, ": ", nrow(plan) - replaced, " new, ", replaced, " changed, ",
+  message("Course ", course_id, ", assignment ", assignment_id, ", ", column$name, ": ",
+          nrow(plan) - replaced, " new, ", replaced, " changed, ",
           length(user_id) - nrow(plan), " unchanged. Grades run from ",
           min(grade), " to ", max(grade), ".")
+  if (any(grade > 100))
+    warning(sum(grade > 100), " grades are above 100. Check that's right.", call. = FALSE)
+  if (adjusted > 0)
+    warning("Canvas changed ", adjusted, " scores after they were entered, probably with ",
+            "a late policy. Check the column in the Gradebook.", call. = FALSE)
   if (any(plan$visible))
     message(sum(plan$visible), " of these students would see the new grade at once, ",
             "because theirs is already posted.")
@@ -261,13 +331,15 @@ upload_grades <- function(course_id, assignment_id, user_id, grade,
     if (length(failed) > 0)
       stop("Canvas didn't confirm grades for: ", toString(failed),
            ". Others may have been saved. Check the Gradebook before posting.")
-    message("Sent and verified. Post them in Canvas when you're ready.")
+    message("Canvas confirmed the grades. Check the Gradebook, then post them.")
   }
   plan
 }
 
 # Letter grades as "PeopleSoft ID, letter", with no header row.
 write_letters <- function(final, file) {
-  if (anyNA(final$letter)) stop("Some students have no letter grade yet.")
+  need(no_blanks(final$letter), "Some students have no letter grade yet.")
+  need(no_blanks(final$student_id) && !anyDuplicated(final$student_id),
+       "A PeopleSoft ID is blank or repeated.")
   readr::write_csv(select(final, student_id, letter), file, col_names = FALSE)
 }

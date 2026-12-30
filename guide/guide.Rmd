@@ -66,7 +66,8 @@ connect_canvas()
 rcanvas::get_course_list() |> select(id, name)
 ```
 
-If you see your courses, everything works. An "Unauthorized" or 401 error means
+If you see your courses, R can read from Canvas. This doesn't show whether you're
+allowed to upload grades. An "Unauthorized" or 401 error means
 the token is wrong, expired, or not activated yet.
 
 # Describe your course
@@ -94,12 +95,14 @@ course$exams
 source("canvas.R")
 source("course.R")
 connect_canvas()
+dir.create(course$folder, recursive = TRUE, showWarnings = FALSE)
 students  <- get_students(course$id)
 gradebook <- rcanvas::get_course_gradebook(course$id)
 ```
 
-The first download takes a minute or two for a large class. `workflow.R` shows
-how to save it and later fetch only what changed.
+This also makes the folder where your files are saved. The first download takes a
+minute or two for a large class. `workflow.R` shows how to save it and later fetch
+only what changed.
 
 ```{r, include=FALSE}
 set.seed(2305)
@@ -150,16 +153,22 @@ head(students, 3)
   this adds the other two:
 
 ```{r, eval=FALSE}
-survey |>
-  mutate(cougarnet = tolower(cougarnet)) |>
-  left_join(mutate(students, cougarnet = tolower(cougarnet)), by = "cougarnet")
+clean <- function(id) na_if(tolower(trimws(id)), "")
+survey <- mutate(survey, cougarnet = clean(cougarnet))
+ids    <- mutate(students, cougarnet = clean(cougarnet))
+
+anti_join(survey, ids, by = "cougarnet", na_matches = "never")    # didn't match
+matched <- inner_join(survey, ids, by = "cougarnet", na_matches = "never",
+                      relationship = "many-to-one")
 ```
+
+- **Check for students who didn't match.** The `anti_join()` line lists them. People
+  often mistype their IDs or use a personal email. `na_matches = "never"` keeps a
+  blank ID from matching a student whose ID is also blank.
 
 - **Keep PeopleSoft IDs as text.** Read as numbers, they lose any zeros at the
   front, and they won't match the text IDs from Canvas. When reading a CSV file,
   use `col_types = readr::cols(student_id = "c")`. Excel can drop the zeros too.
-- **Check for students who didn't match.** `anti_join(survey, students, by =
-  "cougarnet")` lists them. People often mistype their IDs or use a personal email.
 
 Courses and assignments have more than one number too:
 
@@ -182,7 +191,7 @@ official enrollment record, and it tells you things Canvas doesn't.
    to your class.
 3. Download the student table with the small spreadsheet icon above it. You get an
    Excel file named like `PS_SS_CLASS_ROSTER_2027-01-19.xlsx`.
-4. Move the file to the `data/` folder, which Git ignores.
+4. Move the file to the `data/` folder in your project, which Git ignores.
 
 Download a new copy after the add and drop deadlines, and again before final
 grades. Keep the old copies: they show who was enrolled when.
@@ -215,39 +224,36 @@ roster <- readxl::read_excel("data/PS_SS_CLASS_ROSTER_2027-01-19.xlsx") |>
 anti_join(students, roster, by = "student_id")   # in Canvas, not in AccessUH
 anti_join(roster, students, by = "student_id")   # in AccessUH, not in Canvas
 
-students <- left_join(students, select(roster, student_id, program, level),
-                      by = "student_id")
+roster |> count(student_id) |> filter(n > 1 | is.na(student_id))   # repeated or blank
 ```
 
 The first list should be empty. The second should hold only students who withdrew,
-or who enrolled in the last day or so and haven't reached Canvas yet. Sort out
-anyone else before you submit final grades. If the join reports that the IDs are
-different types, add `mutate(student_id = as.character(student_id))` to `roster`.
+or who enrolled in the last day or so and haven't reached Canvas yet. The third
+should be empty too. Sort out anyone else before you submit final grades. If R
+reports that the IDs are different types, the file's IDs were read as numbers. Read
+it again with `col_types = "text"`, so any zeros at the front are kept.
 
-You can then compare groups, for example by class level:
-
-```{r, eval=FALSE}
-exams |>
-  left_join(select(students, user_id, level), by = "user_id") |>
-  filter(!missed) |>
-  summarize(students = n(), median = median(grade, na.rm = TRUE), .by = c(exam, level))
-```
-
-Don't share results for very small groups, because they can identify a student.
+**Keep the roster in its own table.** Join it to results when you need it, not to
+`students`. A student listed twice in the roster would then be listed twice in your
+class, and the grading functions stop if that happens.
 
 # Grade an exam
 
 `grade_exams()` gives one row per student per exam. `raw` is the share of points
 earned, and `grade` is the curved score out of 100. A student who never took the
-exam has `missed` set to `TRUE` and a zero. If Canvas shows the exam as excused,
-not yet graded, or not yet given, the grade is blank (`NA`), not a zero.
+exam has a blank grade (`NA`) for now, because a makeup or extension may be coming.
+Once you mark the exam `closed`, that becomes a zero, and `missed` is `TRUE`. Work
+that Canvas shows as excused or not yet graded stays blank either way.
 
 ```{r}
 exams <- grade_exams(students, gradebook, course)
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)
+exam1 <- filter(exams, exam == "Exam 1", !is.na(grade), !missed)
 exam1 |> select(student, raw, grade, letter, makeup) |> head(6)
 letter_table(exam1$letter, course$scale)
 ```
+
+If scores have no submission date, as with paper exams, R says so and counts them
+as regular exams, not makeups.
 
 ## Choose a curve
 
@@ -262,14 +268,15 @@ compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
 
 `A` is the percent of students earning an A or A-, and `DF` is the percent
 earning a D+ or lower. Put your choice in the `curve` and `plus` columns of
-`course.R`, then run `source("course.R")` and grade again. Here we make the same
-change directly:
+`course.R`, then run `source("course.R")` and grade again. To keep this guide
+short, the code below changes the example settings directly, with one curve for
+every exam. **For your own course, edit `course.R` instead:**
 
 ```{r}
 course$exams$curve <- 0.1
 course$exams$plus  <- 0.05
 exams <- grade_exams(students, gradebook, course)
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)
+exam1 <- filter(exams, exam == "Exam 1", !is.na(grade), !missed)
 letter_table(exam1$letter, course$scale)
 ```
 
@@ -283,7 +290,7 @@ filter(exam1, makeup) |> select(student, student_id, raw, grade, excused)
 ```
 
 To excuse it, add the student's PeopleSoft ID to the `excused` table in
-`course.R`, and grade again:
+`course.R`, and grade again. The code below does the same for the example:
 
 ```{r}
 course$excused <- tribble(
@@ -291,9 +298,24 @@ course$excused <- tribble(
   "0000006",   "Exam 1"
 )
 exams <- grade_exams(students, gradebook, course)
-exam1 <- filter(exams, exam == "Exam 1", !is.na(raw), !missed)
+exam1 <- filter(exams, exam == "Exam 1", !is.na(grade), !missed)
 filter(exam1, makeup) |> select(student, student_id, raw, grade, excused)
 ```
+
+## Compare groups
+
+If you downloaded the AccessUH roster, you can compare groups, for example by class
+level:
+
+```{r, eval=FALSE}
+exams |>
+  filter(!missed, !is.na(grade)) |>
+  left_join(select(roster, student_id, level), by = "student_id",
+            na_matches = "never", relationship = "many-to-one") |>
+  summarize(students = n(), median = median(grade), .by = c(exam, level))
+```
+
+Don't share results for very small groups, because they can identify a student.
 
 # Send grades to Canvas
 
@@ -303,6 +325,7 @@ In Canvas, first:
 1. Create an assignment worth 100 points with the submission type **No
    Submission**. Check **Do not count this assignment towards the final grade**,
    so Canvas doesn't add it to the original exam in its own total. Publish it.
+   The upload is refused if that box isn't checked.
 2. In the Gradebook, open that column's menu, choose **Grade Posting Policy**,
    and pick **Manually**. Students then can't see grades until you post them.
 
@@ -312,15 +335,16 @@ Preview the upload, using the new assignment's ID:
 upload_grades(course$id, 1010, exam1$user_id, exam1$grade)
 ```
 
-It lists the grades it would send, with the column's name and the lowest and
-highest grade, and sends nothing. If that looks right, send them:
+It lists the grades it would send, with the course, the column's name, and the
+lowest and highest grade, and sends nothing. It warns you about grades above 100. If that looks right, send them:
 
 ```{r, eval=FALSE}
 upload_grades(course$id, 1010, exam1$user_id, exam1$grade, dry_run = FALSE)
 ```
 
-It stops with an error if Canvas doesn't confirm every grade. Look over the column
-in the Gradebook, and only then let students see it:
+It stops with an error if Canvas doesn't confirm every grade. Look over the whole
+column in the Gradebook, and only then let students see it. This shows every
+student in `exam1` their grade, not just the ones you changed:
 
 ```{r, eval=FALSE}
 rcanvas::post_grades(course$id, 1010, exam1$user_id)
@@ -333,7 +357,18 @@ student's grade is posted, they see a correction right away.
 # Compute final grades
 
 Download the students and gradebook again first, so late scores and new students
-are included. Extra credit is optional: a table of PeopleSoft IDs and points added
+are included.
+
+Then set `closed` to `TRUE` in `course.R` for every exam and assignment that's over,
+including makeups and extensions. **Blank scores then count as zero.** Until you do,
+anyone with a blank score has no final grade. Here is the same change for the example:
+
+```{r}
+course$exams$closed <- TRUE
+course$other_work$closed <- TRUE
+```
+
+Extra credit is optional: a table of PeopleSoft IDs and points added
 to the final grade.
 
 ```{r}
@@ -346,7 +381,7 @@ final |> select(student, exams, other, extra, final, letter) |> head(5)
 - `other` is the points earned from other work. The syllabus quiz is worth 10.
 - `final` is `exams` times the exam share (0.90 here), plus `other` and `extra`.
 
-A missed exam counts as zero. Look at those students before you finish:
+A missed exam now counts as zero. Look at those students before you finish:
 
 ```{r}
 filter(final, missed > 0) |> select(student, missed, exams, final, letter)
@@ -360,21 +395,29 @@ is marked excused in Canvas, and this project doesn't guess how you'd count that
 filter(final, is.na(final)) |> select(student, exams, other, final)
 ```
 
-Settle each one in Canvas, by entering a score or removing the excuse, and
-download again. Uploads and the letter file are refused until none are left.
+Settle each one, then download again. If the work should count, enter a score in
+Canvas. **Don't just remove the excuse:** the blank score would become a zero. If the
+student really is exempt, work out that grade by hand under your syllabus, because
+this project doesn't reweight around excused work. Uploads and the letter file are
+refused until none are left.
 
-```{r, include=FALSE}
+Here, suppose you entered an 18 in Canvas. The code below stands in for downloading
+again. Then compute the final grades again:
+
+```{r}
 gradebook <- gradebook |> mutate(
   score = if_else(excused, 18, score), excused = FALSE)
 final <- grade_course(students, gradebook, course, extra_credit = extra)
+sum(is.na(final$final))   # 0, so everyone has a final grade
 ```
 
 Check a few students by hand. Then make a second column for final grades, set up
-like the exam column, and upload the `final` grades to it. Tell students which
-total counts, because Canvas also shows its own. Finally, write the letter grades to a file of PeopleSoft IDs and letters:
+like the exam column, and preview the upload. Send and post it in the same steps as
+the exam grades. Tell students which total counts, because Canvas also shows its own.
+Finally, write the letter grades to a file of PeopleSoft IDs and letters:
 
 ```{r, eval=FALSE}
-upload_grades(course$id, 1011, final$user_id, final$final)
+upload_grades(course$id, 1011, final$user_id, final$final)   # preview only
 write_letters(final, file.path(course$folder, "letters.csv"))
 ```
 
@@ -403,10 +446,15 @@ goes further.
 | Unauthorized, or 401 | Your token is wrong, expired, or not activated. Activate it in Canvas under Account > Settings, or ask for a new one, update `.Renviron`, and restart R. |
 | "Set CANVAS_API_KEY" | R can't find the token. Check `.Renviron` and restart R. |
 | "isn't a grade-only column" | Upload to a separate 100-point **No Submission** assignment, not to the quiz itself. |
+| "Do not count this assignment" | Edit the column in Canvas and check that box, so it doesn't change Canvas's total. |
 | "Publish ... first" | Canvas accepts grades only for published assignments. |
 | "Grade Posting Policy" | Set the column to post manually, so students don't see grades early. |
 | "add overwrite = TRUE" | Some grades are already in Canvas or posted. Check the plan, then add it. |
 | "didn't confirm" | Some grades may not have been saved. Check the column in the Gradebook, then run the upload again. |
+| "may have repeated rows" | A student is in `students` twice. Run `get_students()` again, and keep other tables separate. |
+| "doesn't match the points possible" | Correct `max` in `course.R`, or the points in Canvas. |
+| "closed column" | Add `closed` to `exams` and `other_work`, as in `course-example.R`. |
+| A final grade is `NA` | Some work is blank and not marked `closed`, or is excused or ungraded in Canvas. |
 | "add up to 1" | Check `exam_weights`, `exam_share`, and the `other_work` shares. |
 | Every grade is `NA` | Nobody has a score yet, or an assignment ID in `course.R` is wrong. |
 

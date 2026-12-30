@@ -9,25 +9,27 @@ course <- list(
   timezone = "America/Chicago",
 
   # assignment_id: canvas.uh.edu/courses/12345/assignments/<this number>
-  # max:           points possible
+  # max:           points possible, the same as in Canvas
   # last_day:      last regular exam day; anything later is a makeup
+  # closed:        TRUE once every makeup and extension is over. Blank scores then
+  #                count as zero. Until then, those students have no final grade.
   # curve, plus:   raw + curve * sqrt(1 - raw) + plus. Use 0 and 0 for no curve.
   exams = tribble(
-    ~exam,    ~assignment_id, ~max, ~last_day,    ~curve, ~plus,
-    "Exam 1", 1001,           50,   "2027-02-18", 0,      0,
-    "Exam 2", 1002,           50,   "2027-03-25", 0,      0,
-    "Exam 3", 1003,           50,   "2027-04-29", 0,      0
+    ~exam,    ~assignment_id, ~max, ~last_day,    ~closed, ~curve, ~plus,
+    "Exam 1", 1001,           50,   "2027-02-18", FALSE,   0,      0,
+    "Exam 2", 1002,           50,   "2027-03-25", FALSE,   0,      0,
+    "Exam 3", 1003,           50,   "2027-04-29", FALSE,   0,      0
   ),
 
   # Weights from each student's best exam to worst. Use equal weights for a
-  # plain average. A missed exam counts as zero.
+  # plain average. A missed exam counts as zero once it's closed.
   exam_weights = c(0.40, 0.35, 0.25),
 
   # Shares of the final grade: exam_share plus the shares below must equal 1.
   exam_share = 0.90,
   other_work = tribble(
-    ~assignment_id, ~max, ~share,
-    1004,           20,   0.10
+    ~assignment_id, ~max, ~closed, ~share,
+    1004,           20,   FALSE,   0.10
   ),
 
   # Excused makeups, by PeopleSoft ID (in quotes).

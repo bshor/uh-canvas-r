@@ -7,6 +7,8 @@ source(file.path(root, "course-example.R"), local = TRUE)
 
 course$exams$curve <- 0.2
 course$exams$plus <- 0.05
+course$exams$closed <- TRUE
+course$other_work$closed <- TRUE
 students <- tibble(user_id = 1:3, student = c("A, A", "B, B", "C, C"),
                    student_id = c("0000001", "0000002", "0000003"))
 work <- function(user_id, assignment_id, score, day)
@@ -124,9 +126,65 @@ test_that("settings that can't be right are refused", {
   refuse("one weight per exam", exam_weights = c(0.5, 0.5))
   refuse("above 0", exams = mutate(course$exams, max = 0))
   refuse("last_day", exams = mutate(course$exams, last_day = "2/18/2027"))
+  refuse("closed", exams = select(course$exams, -closed))
   refuse("listed twice", exams = mutate(course$exams, assignment_id = 1001))
   refuse("timezone", timezone = "Houston")
   refuse("isn't in the exams", excused = tibble(student_id = "0000001", exam = "Exam 9"))
+  refuse("twice", excused = tibble(student_id = "0000001", exam = "Exam 1", note = 1:2))
+  refuse("scale", scale = c("A" = 94, "B" = 80, 70))
+  refuse("scale", scale = c("A" = 90, "B" = NA, "C" = 60))
+  refuse("scale", scale = c("A" = 90, "A" = 80))
+  refuse("max", exams = mutate(course$exams, max = Inf))
+})
+
+test_that("a repeated student is refused, not graded twice", {
+  roster <- tibble(student_id = c("0000001", "0000001"), level = c("Junior", "Senior"))
+  joined <- left_join(students, roster, by = "student_id")
+  expect_error(grade_exams(joined, gradebook, course), "repeated rows")
+  expect_error(grade_course(joined, gradebook, course), "repeated rows")
+  students$student_id[2] <- NA
+  expect_error(grade_course(students, gradebook, course), "blank")
+  final <- tibble(student_id = c("0000001", "0000001"), letter = c("A", "B"))
+  expect_error(write_letters(final, tempfile()), "repeated")
+  expect_error(write_letters(tibble(student_id = "0000001", letter = ""), tempfile()),
+               "no letter")
+})
+
+test_that("missing work is a zero only once it's closed", {
+  open <- course
+  open$exams$closed <- c(TRUE, FALSE, TRUE)
+  exam2 <- quiet(grade_exams(students, gradebook, open)) |> filter(exam == "Exam 2")
+  expect_equal(exam2$grade[3], NA_real_)
+  expect_false(exam2$missed[3])
+  expect_equal(is.na(quiet(grade_course(students, gradebook, open))$final),
+               c(FALSE, FALSE, TRUE))
+  # Canvas's automatic zero for missing work is a missed exam, not one taken.
+  auto <- mutate(gradebook, missing = user_id == 3 & assignment_id == 1002,
+                 score = if_else(missing, 0, score),
+                 workflow_state = if_else(missing, "graded", workflow_state))
+  expect_true(filter(quiet(grade_exams(students, auto, course)), exam == "Exam 2")$missed[3])
+  expect_equal(filter(quiet(grade_exams(students, auto, open)), exam == "Exam 2")$grade[3],
+               NA_real_)
+  # Turned in, but with no score or date: unresolved, never zero.
+  odd <- change(3, 1002, workflow_state = "submitted")
+  expect_equal(quiet(grade_course(students, odd, course))$final[3], NA_real_)
+})
+
+test_that("max must match Canvas", {
+  attr(gradebook, "canvas_assignments") <-
+    tibble(id = 1001:1004, name = "Work", points_possible = c(50, 50, 50, 20))
+  expect_no_error(grade_course(students, gradebook, course))
+  course$exams$max[1] <- 100
+  expect_error(grade_course(students, gradebook, course), "points possible")
+})
+
+test_that("bad extra credit is refused", {
+  try_extra <- function(id, points)
+    grade_course(students, gradebook, course, tibble(student_id = id, points = points))
+  expect_error(try_extra("0000001", NA_real_), "points")
+  expect_error(try_extra("0000001", -10), "points")
+  expect_error(try_extra(NA, 1), "blank")
+  expect_error(try_extra(c("0000001", "0000001"), 1), "more than once")
 })
 
 test_that("the roster drops blank IDs and refuses repeated ones", {
@@ -136,6 +194,11 @@ test_that("the roster drops blank IDs and refuses repeated ones", {
   local_mocked_bindings(get_course_items = function(...) roster, .package = "rcanvas")
   expect_equal(quiet(get_students(1))$student_id, c("0000001", "0000002"))
   expect_equal(quiet(get_students(1))$cougarnet, c("aa1", "bb2"))
+  expect_true(all(is.na(local({
+    local_mocked_bindings(get_course_items = function(...) select(roster, -integration_id),
+                          .package = "rcanvas")
+    quiet(get_students(1))$cougarnet
+  }))))
   roster$sis_user_id[2] <- "0000001"
   expect_error(quiet(get_students(1)), "share an ID")
 })
@@ -143,8 +206,8 @@ test_that("the roster drops blank IDs and refuses repeated ones", {
 # A pretend Canvas column holding grades 80, 70 and none.
 column <- tibble(id = 9, name = "Exam 1 curved", submission_types = list("none"),
                  grading_type = "points", points_possible = 100, published = TRUE,
-                 post_manually = TRUE)
-in_canvas <- tibble(user_id = 1:3, score = c(80, 70, NA), excused = NA,
+                 post_manually = TRUE, omit_from_final_grade = TRUE)
+in_canvas <- tibble(user_id = 1:3, assignment_id = 9, score = c(80, 70, NA), excused = NA,
                     posted_at = NA_character_)
 
 # Uploads to that column. `reply` is what rcanvas reports back after sending.
@@ -187,6 +250,8 @@ test_that("upload_grades refuses the wrong kind of column", {
   expect_error(try_upload(col = mutate(column, points_possible = 20)), "grade-only")
   expect_error(try_upload(col = mutate(column, submission_types = list("online_quiz"))),
                "grade-only")
+  expect_error(try_upload(col = mutate(column, omit_from_final_grade = FALSE)),
+               "Do not count")
   expect_error(try_upload(col = mutate(column, id = 8)), "No assignment")
 })
 
@@ -196,6 +261,15 @@ test_that("upload_grades refuses bad IDs and grades", {
   expect_error(try_upload(1:2, c(90, NA)), "number")
   expect_error(try_upload(4, 90), "Not in this column")
   expect_error(try_upload(3, 90, existing = mutate(in_canvas, excused = TRUE)), "Excused")
+})
+
+test_that("upload flags must be TRUE or FALSE, and odd grades get a warning", {
+  expect_error(try_upload(dry_run = 0), "TRUE or FALSE")
+  expect_error(try_upload(dry_run = FALSE, overwrite = 1), "TRUE or FALSE")
+  expect_warning(try_upload(3, 800), "above 100")
+  late <- mutate(in_canvas, entered_score = c(90, 70, NA))
+  expect_warning(plan <- try_upload(1, 90, existing = late)$plan, "late policy")
+  expect_equal(nrow(plan), 0)
 })
 
 test_that("an upload Canvas doesn't confirm is an error", {

@@ -20,6 +20,7 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
   the lowest exam.
 - Combine exams with other graded work and extra credit, on your own letter scale.
 - Hold back a final grade when work is still unresolved, instead of guessing.
+  Blank scores become zeros only when you say an exam or assignment is closed.
 
 **Sending grades**
 - Preview every upload before anything changes in Canvas. Replacing existing
@@ -83,10 +84,11 @@ Then open `workflow.R` and start at the top.
   and a maximum of 1. Set both numbers to 0 for no curve.
 - **Makeups:** an exam taken after `last_day` is a makeup. It's curved only if
   you list the student under `excused`.
-- **Missed work** counts as zero.
+- **Missed work** counts as zero once you set `closed` to `TRUE` for it in
+  `course.R`. Until then, the student has no final grade.
 - **Unresolved work** gives no final grade, instead of a zero: anything Canvas
-  shows as excused, waiting to be graded, resubmitted, or not yet given. Settle
-  it in Canvas and download again.
+  shows as excused, waiting to be graded, or resubmitted. Settle it in Canvas and
+  download again.
 - **Final grade:** weighted exams, plus other work, plus any extra credit
   points, rounded to two decimals.
 
@@ -96,7 +98,7 @@ Compare a few students against your own arithmetic before you rely on it.
 
 - `upload_grades()` only shows a plan until you add `dry_run = FALSE`.
 - It sends only to a published, 100-point, **No Submission** assignment that is
-  set to post grades manually.
+  set to post grades manually and not to count toward Canvas's own total.
 - Replacing a grade, or changing one a student can already see, also needs
   `overwrite = TRUE`.
 - It stops with an error if Canvas doesn't confirm every grade. Grades sent before
