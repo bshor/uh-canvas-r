@@ -2213,7 +2213,8 @@ vertical-align: -.125em;
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#set-up-once" id="toc-set-up-once" class="nav-link active" data-scroll-target="#set-up-once">Set up once</a>
+  <li><a href="#practice-first" id="toc-practice-first" class="nav-link active" data-scroll-target="#practice-first">Practice first</a></li>
+  <li><a href="#set-up-once" id="toc-set-up-once" class="nav-link" data-scroll-target="#set-up-once">Set up once</a>
   <ul class="collapse">
   <li><a href="#install-the-packages" id="toc-install-the-packages" class="nav-link" data-scroll-target="#install-the-packages">Install the packages</a></li>
   <li><a href="#get-a-canvas-token" id="toc-get-a-canvas-token" class="nav-link" data-scroll-target="#get-a-canvas-token">Get a Canvas token</a></li>
@@ -2293,17 +2294,26 @@ vertical-align: -.125em;
 </header>
 
 
-<p>This guide takes one course from setup to final grades. The students and scores are made up, but the tables are real output from the functions in this project. Steps that contact Canvas are shown without being run.</p>
+<p>This guide takes one course from setup to final grades. The students and scores are made up, but the tables are real output from the functions in this project.</p>
 <p>You need basic R: opening a project, running lines, and editing a file.</p>
+<section id="practice-first" class="level1">
+<h1>Practice first</h1>
+<p>You can try everything here without a Canvas token or a real class. Install the packages below, and then run:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;practice.R&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>This sets up the same made-up course the guide uses, with 200 students, and a pretend Canvas on your computer. Then work through <code>workflow.R</code>. Uploads, messages, and announcements all seem to go out, even with <code>dry_run = FALSE</code>, but <strong>nothing reaches Canvas</strong>. Two students are left for you to sort out: Student 009 missed an exam, and Student 012 is excused from the syllabus quiz.</p>
+<p>Do this before you edit <code>course.R</code>, because the practice course matches the example settings. <strong>Restart R when you’re done,</strong> or you’ll still be using the pretend Canvas.</p>
+</section>
 <section id="set-up-once" class="level1">
 <h1>Set up once</h1>
 <section id="install-the-packages" class="level2">
 <h2 class="anchored" data-anchor-id="install-the-packages">Install the packages</h2>
 <p>Get your own copy of the project from <a href="https://github.com/bshor/uh-canvas-r">GitHub</a> with <strong>Use this template</strong>, and make the copy <strong>private</strong>. Open <code>uh-canvas-r.Rproj</code> in RStudio and run:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">&quot;dplyr&quot;</span>, <span class="st">&quot;tibble&quot;</span>, <span class="st">&quot;readr&quot;</span>, <span class="st">&quot;readxl&quot;</span>, <span class="st">&quot;httr&quot;</span>,</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>                   <span class="st">&quot;keyring&quot;</span>, <span class="st">&quot;remotes&quot;</span>, <span class="st">&quot;testthat&quot;</span>))</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">&quot;daranzolin/rcanvas&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">&quot;dplyr&quot;</span>, <span class="st">&quot;tibble&quot;</span>, <span class="st">&quot;readr&quot;</span>, <span class="st">&quot;readxl&quot;</span>, <span class="st">&quot;httr&quot;</span>,</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>                   <span class="st">&quot;keyring&quot;</span>, <span class="st">&quot;remotes&quot;</span>, <span class="st">&quot;testthat&quot;</span>))</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">&quot;daranzolin/rcanvas&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="get-a-canvas-token" class="level2">
@@ -2321,9 +2331,9 @@ vertical-align: -.125em;
 <section id="check-the-connection" class="level2">
 <h2 class="anchored" data-anchor-id="check-the-connection">Check the connection</h2>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;canvas.R&quot;</span>)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">connect_canvas</span>()</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>rcanvas<span class="sc">::</span><span class="fu">get_course_list</span>() <span class="sc">|&gt;</span> <span class="fu">select</span>(id, name)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;canvas.R&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">connect_canvas</span>()</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>rcanvas<span class="sc">::</span><span class="fu">get_course_list</span>() <span class="sc">|&gt;</span> <span class="fu">select</span>(id, name)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>If you see your courses, R can read from Canvas. This doesn’t show whether you’re allowed to upload grades. An “Unauthorized” or 401 error means the token is wrong, expired, or not activated yet.</p>
 </section>
@@ -2332,13 +2342,13 @@ vertical-align: -.125em;
 <h1>Describe your course</h1>
 <p>Copy <code>course-example.R</code> to <code>course.R</code> and edit the copy. Every setting has a comment. The course ID is the number in the web address, such as <code>canvas.uh.edu/courses/12345</code>. Exams and quizzes go by <strong>name, exactly as it appears in Canvas</strong>. To list the names:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>rcanvas<span class="sc">::</span><span class="fu">get_assignment_list</span>(<span class="dv">12345</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(name, points_possible)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>rcanvas<span class="sc">::</span><span class="fu">get_assignment_list</span>(<span class="dv">12345</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(name, points_possible)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>This guide uses the example settings. Three exams count for 80%:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;canvas.R&quot;</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;course-example.R&quot;</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;canvas.R&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;course-example.R&quot;</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 3 × 6
   exam     max last_day   closed curve  plus
@@ -2350,7 +2360,7 @@ vertical-align: -.125em;
 </div>
 <p>A syllabus quiz counts for 5%, and three quizzes together count for 15%, with each student’s lowest quiz dropped:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>other_work</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>other_work</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 4 × 4
   work          assignment      max closed
@@ -2360,7 +2370,7 @@ vertical-align: -.125em;
 3 Quizzes       Quiz 2           10 FALSE 
 4 Quizzes       Quiz 3           10 FALSE </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>work_shares</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>work_shares</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 2 × 3
   work          share  drop
@@ -2372,8 +2382,8 @@ vertical-align: -.125em;
 <p>Rows with the same <code>work</code> are averaged together. Homework or papers work the same way. A course can also have only exams, or no exams at all.</p>
 <p>Once your assignments are in Canvas, compare the settings with them. This only reads:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">connect_canvas</span>()</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">check_canvas</span>(course)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">connect_canvas</span>()</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">check_canvas</span>(course)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The <code>problem</code> column should be blank for every assignment you’ve published.</p>
 <section id="choose-how-exams-are-weighted" class="level2">
@@ -2384,7 +2394,7 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="choose-a-letter-scale">Choose a letter scale</h2>
 <p>The example uses this plus and minus scale. Each number is the lowest score for that letter, and anything below the last one is an F:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>scale</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>scale</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code> A A- B+  B B- C+  C C- D+  D D- 
 94 90 87 84 80 77 74 70 67 64 61 </code></pre>
@@ -2396,12 +2406,12 @@ vertical-align: -.125em;
 <section id="download-students-and-grades" class="level1">
 <h1>Download students and grades</h1>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;canvas.R&quot;</span>)</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;course.R&quot;</span>)</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">connect_canvas</span>()</span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(course<span class="sc">$</span>folder, <span class="at">recursive =</span> <span class="cn">TRUE</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>students  <span class="ot">&lt;-</span> <span class="fu">get_students</span>(course<span class="sc">$</span>id)</span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> rcanvas<span class="sc">::</span><span class="fu">get_course_gradebook</span>(course<span class="sc">$</span>id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;canvas.R&quot;</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;course.R&quot;</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">connect_canvas</span>()</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(course<span class="sc">$</span>folder, <span class="at">recursive =</span> <span class="cn">TRUE</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>students  <span class="ot">&lt;-</span> <span class="fu">get_students</span>(course<span class="sc">$</span>id)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> rcanvas<span class="sc">::</span><span class="fu">get_course_gradebook</span>(course<span class="sc">$</span>id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>This also makes the folder where your files are saved. The first download takes a minute or two for a large class. <code>workflow.R</code> shows how to save it and later fetch only what changed.</p>
 </section>
@@ -2409,14 +2419,14 @@ vertical-align: -.125em;
 <h1>Know your IDs</h1>
 <p>Each student has three IDs, and each UH system uses a different one. Mixing them up is the easiest way to go wrong.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(students, <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(students, <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 3 × 4
   user_id student      student_id cougarnet
-    &lt;int&gt; &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;    
-1       1 Student, 001 0000001    cougar001
-2       2 Student, 002 0000002    cougar002
-3       3 Student, 003 0000003    cougar003</code></pre>
+    &lt;dbl&gt; &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;    
+1  100001 Student, 001 0000001    cougar001
+2  100002 Student, 002 0000002    cougar002
+3  100003 Student, 003 0000003    cougar003</code></pre>
 </div>
 </div>
 <table class="caption-top table">
@@ -2460,13 +2470,13 @@ vertical-align: -.125em;
 <li><strong>Use the <code>students</code> table to translate.</strong> If a survey gives you CougarNet IDs, this adds the other two:</li>
 </ul>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>clean <span class="ot">&lt;-</span> <span class="cf">function</span>(id) <span class="fu">na_if</span>(<span class="fu">tolower</span>(<span class="fu">trimws</span>(id)), <span class="st">&quot;&quot;</span>)</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">mutate</span>(survey, <span class="at">cougarnet =</span> <span class="fu">clean</span>(cougarnet))</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>ids    <span class="ot">&lt;-</span> <span class="fu">mutate</span>(students, <span class="at">cougarnet =</span> <span class="fu">clean</span>(cougarnet))</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="fu">anti_join</span>(survey, ids, <span class="at">by =</span> <span class="st">&quot;cougarnet&quot;</span>, <span class="at">na_matches =</span> <span class="st">&quot;never&quot;</span>)    <span class="co"># didn&#39;t match</span></span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>matched <span class="ot">&lt;-</span> <span class="fu">inner_join</span>(survey, ids, <span class="at">by =</span> <span class="st">&quot;cougarnet&quot;</span>, <span class="at">na_matches =</span> <span class="st">&quot;never&quot;</span>,</span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>                      <span class="at">relationship =</span> <span class="st">&quot;many-to-one&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>clean <span class="ot">&lt;-</span> <span class="cf">function</span>(id) <span class="fu">na_if</span>(<span class="fu">tolower</span>(<span class="fu">trimws</span>(id)), <span class="st">&quot;&quot;</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">mutate</span>(survey, <span class="at">cougarnet =</span> <span class="fu">clean</span>(cougarnet))</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>ids    <span class="ot">&lt;-</span> <span class="fu">mutate</span>(students, <span class="at">cougarnet =</span> <span class="fu">clean</span>(cougarnet))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="fu">anti_join</span>(survey, ids, <span class="at">by =</span> <span class="st">&quot;cougarnet&quot;</span>, <span class="at">na_matches =</span> <span class="st">&quot;never&quot;</span>)    <span class="co"># didn&#39;t match</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>matched <span class="ot">&lt;-</span> <span class="fu">inner_join</span>(survey, ids, <span class="at">by =</span> <span class="st">&quot;cougarnet&quot;</span>, <span class="at">na_matches =</span> <span class="st">&quot;never&quot;</span>,</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>                      <span class="at">relationship =</span> <span class="st">&quot;many-to-one&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
 <li><p><strong>Check for students who didn’t match.</strong> The <code>anti_join()</code> line lists them. People often mistype their IDs or use a personal email. <code>na_matches = &quot;never&quot;</code> keeps a blank ID from matching a student whose ID is also blank.</p></li>
@@ -2556,14 +2566,14 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="use-it">Use it</h2>
 <p>The PeopleSoft ID is the only ID in both, so join on that:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>roster <span class="ot">&lt;-</span> readxl<span class="sc">::</span><span class="fu">read_excel</span>(<span class="st">&quot;data/PS_SS_CLASS_ROSTER_2027-01-19.xlsx&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="at">student_id =</span> ID, <span class="at">name =</span> Name, <span class="at">program =</span> <span class="st">`</span><span class="at">Program and Plan</span><span class="st">`</span>, <span class="at">level =</span> Level,</span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>         <span class="fu">any_of</span>(<span class="fu">c</span>(<span class="at">status =</span> <span class="st">&quot;Status Note&quot;</span>)))</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="fu">anti_join</span>(students, roster, <span class="at">by =</span> <span class="st">&quot;student_id&quot;</span>)   <span class="co"># in Canvas, not in AccessUH</span></span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="fu">anti_join</span>(roster, students, <span class="at">by =</span> <span class="st">&quot;student_id&quot;</span>)   <span class="co"># in AccessUH, not in Canvas</span></span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>roster <span class="sc">|&gt;</span> <span class="fu">count</span>(student_id) <span class="sc">|&gt;</span> <span class="fu">filter</span>(n <span class="sc">&gt;</span> <span class="dv">1</span> <span class="sc">|</span> <span class="fu">is.na</span>(student_id))   <span class="co"># repeated or blank</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>roster <span class="ot">&lt;-</span> readxl<span class="sc">::</span><span class="fu">read_excel</span>(<span class="st">&quot;data/PS_SS_CLASS_ROSTER_2027-01-19.xlsx&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="at">student_id =</span> ID, <span class="at">name =</span> Name, <span class="at">program =</span> <span class="st">`</span><span class="at">Program and Plan</span><span class="st">`</span>, <span class="at">level =</span> Level,</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>         <span class="fu">any_of</span>(<span class="fu">c</span>(<span class="at">status =</span> <span class="st">&quot;Status Note&quot;</span>)))</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">anti_join</span>(students, roster, <span class="at">by =</span> <span class="st">&quot;student_id&quot;</span>)   <span class="co"># in Canvas, not in AccessUH</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="fu">anti_join</span>(roster, students, <span class="at">by =</span> <span class="st">&quot;student_id&quot;</span>)   <span class="co"># in AccessUH, not in Canvas</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>roster <span class="sc">|&gt;</span> <span class="fu">count</span>(student_id) <span class="sc">|&gt;</span> <span class="fu">filter</span>(n <span class="sc">&gt;</span> <span class="dv">1</span> <span class="sc">|</span> <span class="fu">is.na</span>(student_id))   <span class="co"># repeated or blank</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The first list should be empty. The second should hold only students who withdrew, or who enrolled in the last day or so and haven’t reached Canvas yet. The third should be empty too. Sort out anyone else before you submit final grades. If R reports that the IDs are different types, the file’s IDs were read as numbers. Read it again with <code>col_types = &quot;text&quot;</code>, so any zeros at the front are kept.</p>
 <p><strong>Keep the roster in its own table.</strong> Join it to results when you need it, not to <code>students</code>. A student listed twice in the roster would then be listed twice in your class, and the grading functions stop if that happens.</p>
@@ -2573,9 +2583,9 @@ vertical-align: -.125em;
 <h1>Grade an exam</h1>
 <p><code>grade_exams()</code> gives one row per student per exam. <code>raw</code> is the share of points earned, and <code>grade</code> is the curved score out of 100. A student who never took the exam has a blank grade (<code>NA</code>) for now, because a makeup or extension may be coming. Once you mark the exam <code>closed</code>, that becomes a zero, and <code>missed</code> is <code>TRUE</code>. Work that Canvas shows as excused or not yet graded stays blank either way.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>exams <span class="ot">&lt;-</span> <span class="fu">grade_exams</span>(students, gradebook, course)</span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>exam1 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 1&quot;</span>, <span class="sc">!</span><span class="fu">is.na</span>(grade), <span class="sc">!</span>missed)</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>exam1 <span class="sc">|&gt;</span> <span class="fu">select</span>(student, raw, grade, letter, makeup) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>exams <span class="ot">&lt;-</span> <span class="fu">grade_exams</span>(students, gradebook, course)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>exam1 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 1&quot;</span>, <span class="sc">!</span><span class="fu">is.na</span>(grade), <span class="sc">!</span>missed)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>exam1 <span class="sc">|&gt;</span> <span class="fu">select</span>(student, raw, grade, letter, makeup) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 6 × 5
   student        raw grade letter makeup
@@ -2587,7 +2597,7 @@ vertical-align: -.125em;
 5 Student, 005  0.98    98 A      FALSE 
 6 Student, 006  0.56    56 F      TRUE  </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(exam1<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(exam1<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 12 × 3
    letter     n percent
@@ -2648,8 +2658,8 @@ vertical-align: -.125em;
 </table>
 <p>Whatever the curve, a zero stays a zero, and nothing goes above 100. Compare some options:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">compare_curves</span>(exams, <span class="st">&quot;Exam 1&quot;</span>, <span class="at">curve =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.1</span>, <span class="fl">0.2</span>), <span class="at">plus =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.05</span>),</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>               <span class="at">scale =</span> course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">compare_curves</span>(exams, <span class="st">&quot;Exam 1&quot;</span>, <span class="at">curve =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.1</span>, <span class="fl">0.2</span>), <span class="at">plus =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.05</span>),</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>               <span class="at">scale =</span> course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 6 × 5
   curve  plus median     A    DF
@@ -2664,11 +2674,11 @@ vertical-align: -.125em;
 </div>
 <p><code>A</code> is the percent of students earning an A or A-, and <code>DF</code> is the percent earning a D+ or lower. Put your choice in the <code>curve</code> and <code>plus</code> columns of <code>course.R</code>, then run <code>source(&quot;course.R&quot;)</code> and grade again. To keep this guide short, the code below changes the example settings directly, with one curve for every exam. <strong>For your own course, edit <code>course.R</code> instead:</strong></p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>curve <span class="ot">&lt;-</span> <span class="fl">0.1</span></span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>plus  <span class="ot">&lt;-</span> <span class="fl">0.05</span></span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>exams <span class="ot">&lt;-</span> <span class="fu">grade_exams</span>(students, gradebook, course)</span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>exam1 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 1&quot;</span>, <span class="sc">!</span><span class="fu">is.na</span>(grade), <span class="sc">!</span>missed)</span>
-<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(exam1<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>curve <span class="ot">&lt;-</span> <span class="fl">0.1</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>plus  <span class="ot">&lt;-</span> <span class="fl">0.05</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>exams <span class="ot">&lt;-</span> <span class="fu">grade_exams</span>(students, gradebook, course)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>exam1 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 1&quot;</span>, <span class="sc">!</span><span class="fu">is.na</span>(grade), <span class="sc">!</span>missed)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(exam1<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 12 × 3
    letter     n percent
@@ -2692,16 +2702,16 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="use-a-different-curve">Use a different curve</h2>
 <p>To use another formula, add a <code>curve_rule</code> to <code>course.R</code>. It takes the raw scores, from 0 to 1, and returns the curved ones. It applies to every exam. This one uses the square root of the score, so a 64 becomes an 80:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) <span class="fu">sqrt</span>(raw),</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) <span class="fu">sqrt</span>(raw),</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Your rule can also use the <code>curve</code> and <code>plus</code> numbers. For example, this one divides by the top score, which you enter for each exam as <code>curve</code>, such as 0.96:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) raw <span class="sc">/</span> curve,</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>curve_rule <span class="ot">=</span> <span class="cf">function</span>(raw, curve, plus) raw <span class="sc">/</span> curve,</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Try a rule before you adopt it:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">compare_curves</span>(exams, <span class="st">&quot;Exam 1&quot;</span>, <span class="at">curve =</span> <span class="dv">0</span>, <span class="at">plus =</span> <span class="dv">0</span>, <span class="at">scale =</span> course<span class="sc">$</span>scale,</span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>               <span class="at">rule =</span> <span class="cf">function</span>(raw, curve, plus) <span class="fu">sqrt</span>(raw))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">compare_curves</span>(exams, <span class="st">&quot;Exam 1&quot;</span>, <span class="at">curve =</span> <span class="dv">0</span>, <span class="at">plus =</span> <span class="dv">0</span>, <span class="at">scale =</span> course<span class="sc">$</span>scale,</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>               <span class="at">rule =</span> <span class="cf">function</span>(raw, curve, plus) <span class="fu">sqrt</span>(raw))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 5
   curve  plus median     A    DF
@@ -2714,7 +2724,7 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="decide-how-to-treat-makeups">Decide how to treat makeups</h2>
 <p>An exam taken after <code>last_day</code> is a makeup. <strong>Makeups are curved like the regular exam unless you say otherwise.</strong> Student 006 took one:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(exam1, makeup) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, student_id, raw, grade, excused)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(exam1, makeup) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, student_id, raw, grade, excused)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 5
   student      student_id   raw grade excused
@@ -2724,9 +2734,9 @@ vertical-align: -.125em;
 </div>
 <p>If your policy is to curve only excused makeups, set <code>curve_unexcused_makeups</code> to <code>FALSE</code> in <code>course.R</code>. The code below does the same for the example. The grade now matches the raw score:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>curve_unexcused_makeups <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="fu">grade_exams</span>(students, gradebook, course) <span class="sc">|&gt;</span></span>
-<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(makeup) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, student_id, raw, grade, excused)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>curve_unexcused_makeups <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="fu">grade_exams</span>(students, gradebook, course) <span class="sc">|&gt;</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(makeup) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, student_id, raw, grade, excused)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 5
   student      student_id   raw grade excused
@@ -2736,13 +2746,13 @@ vertical-align: -.125em;
 </div>
 <p>Under that policy, add each excused student’s PeopleSoft ID to the <code>excused</code> table, and those makeups are curved again:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>excused <span class="ot">&lt;-</span> <span class="fu">tribble</span>(</span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  <span class="sc">~</span>student_id, <span class="sc">~</span>exam,</span>
-<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;0000006&quot;</span>,   <span class="st">&quot;Exam 1&quot;</span></span>
-<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>exams <span class="ot">&lt;-</span> <span class="fu">grade_exams</span>(students, gradebook, course)</span>
-<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>exam1 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 1&quot;</span>, <span class="sc">!</span><span class="fu">is.na</span>(grade), <span class="sc">!</span>missed)</span>
-<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(exam1, makeup) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, student_id, raw, grade, excused)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>excused <span class="ot">&lt;-</span> <span class="fu">tribble</span>(</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>  <span class="sc">~</span>student_id, <span class="sc">~</span>exam,</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;0000006&quot;</span>,   <span class="st">&quot;Exam 1&quot;</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>exams <span class="ot">&lt;-</span> <span class="fu">grade_exams</span>(students, gradebook, course)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>exam1 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 1&quot;</span>, <span class="sc">!</span><span class="fu">is.na</span>(grade), <span class="sc">!</span>missed)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(exam1, makeup) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, student_id, raw, grade, excused)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 5
   student      student_id   raw grade excused
@@ -2755,11 +2765,11 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="compare-groups">Compare groups</h2>
 <p>If you downloaded the AccessUH roster, you can compare groups, for example by class level:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>exams <span class="sc">|&gt;</span></span>
-<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span>missed, <span class="sc">!</span><span class="fu">is.na</span>(grade)) <span class="sc">|&gt;</span></span>
-<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">select</span>(roster, student_id, level), <span class="at">by =</span> <span class="st">&quot;student_id&quot;</span>,</span>
-<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">na_matches =</span> <span class="st">&quot;never&quot;</span>, <span class="at">relationship =</span> <span class="st">&quot;many-to-one&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(<span class="at">students =</span> <span class="fu">n</span>(), <span class="at">median =</span> <span class="fu">median</span>(grade), <span class="at">.by =</span> <span class="fu">c</span>(exam, level))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>exams <span class="sc">|&gt;</span></span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span>missed, <span class="sc">!</span><span class="fu">is.na</span>(grade)) <span class="sc">|&gt;</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">select</span>(roster, student_id, level), <span class="at">by =</span> <span class="st">&quot;student_id&quot;</span>,</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">na_matches =</span> <span class="st">&quot;never&quot;</span>, <span class="at">relationship =</span> <span class="st">&quot;many-to-one&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(<span class="at">students =</span> <span class="fu">n</span>(), <span class="at">median =</span> <span class="fu">median</span>(grade), <span class="at">.by =</span> <span class="fu">c</span>(exam, level))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Don’t share results for very small groups, because they can identify a student.</p>
 </section>
@@ -2773,17 +2783,40 @@ vertical-align: -.125em;
 </ol>
 <p>Preview the upload, using the new column’s name:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(exam1)</span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(exam1)</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Course 12345, assignment 1010, Exam 1 curved: 200 new, 0 changed, 0 unchanged.
+Grades run from 45.2 to 100.</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Nothing sent. Add dry_run = FALSE to send.</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 200 × 4
+   user_id current   new visible
+     &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;lgl&gt;  
+ 1  100001      NA  80.5 FALSE  
+ 2  100002      NA  82.3 FALSE  
+ 3  100003      NA  87.7 FALSE  
+ 4  100004      NA  78.7 FALSE  
+ 5  100005      NA 100   FALSE  
+ 6  100006      NA  67.6 FALSE  
+ 7  100007      NA  69.5 FALSE  
+ 8  100008      NA  84.1 FALSE  
+ 9  100009      NA  84.1 FALSE  
+10  100010      NA  82.3 FALSE  
+# ℹ 190 more rows</code></pre>
+</div>
 </div>
 <p>It lists the grades it would send, with the course, the column’s name, and the lowest and highest grade, and sends nothing. It warns you about grades above 100. If that looks right, send them:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade,</span>
-<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>              <span class="at">dry_run =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade,</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>              <span class="at">dry_run =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>It stops with an error if Canvas doesn’t confirm every grade. Look over the whole column in the Gradebook, and only then let students see it. This shows every student in <code>ready</code> their grade, not just the ones you changed:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>You can run the upload again after a correction. Only grades that differ from Canvas are sent, and replacing a grade also needs <code>overwrite = TRUE</code>. Once a student’s grade is posted, they see a correction right away.</p>
 <p><strong>Every upload leaves a record.</strong> The old and new grades, and whether Canvas confirmed each one, are saved in a dated file in <code>data/uploads</code>. If an upload fails partway, that file shows what was meant to be sent.</p>
@@ -2797,23 +2830,23 @@ vertical-align: -.125em;
 <p>Download the students and gradebook again first, so late scores and new students are included.</p>
 <p>Then set <code>closed</code> to <code>TRUE</code> in <code>course.R</code> for every exam and assignment that’s over, including makeups and extensions. <strong>Blank scores then count as zero.</strong> Until you do, anyone with a blank score has no final grade. Here is the same change for the example:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>other_work<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>other_work<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Extra credit is optional: a table of PeopleSoft IDs and points added to the final grade.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>extra <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">student_id =</span> <span class="fu">c</span>(<span class="st">&quot;0000001&quot;</span>, <span class="st">&quot;0000002&quot;</span>), <span class="at">points =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fl">0.5</span>))</span>
-<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
-<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>final <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, extra, final, letter) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>extra <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">student_id =</span> <span class="fu">c</span>(<span class="st">&quot;0000001&quot;</span>, <span class="st">&quot;0000002&quot;</span>), <span class="at">points =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fl">0.5</span>))</span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>final <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, extra, final, letter) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 5 × 6
   student      exams other extra final letter
   &lt;chr&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt; 
-1 Student, 001  89.9  17.8   1    90.7 A-    
-2 Student, 002  92.4  19.5   0.5  93.9 A-    
+1 Student, 001  89.9  18.8   1    91.7 A-    
+2 Student, 002  92.4  18.2   0.5  92.7 A-    
 3 Student, 003  88.2  18.5   0    89.1 B+    
-4 Student, 004  73.6  15.5   0    74.3 C     
-5 Student, 005  93.3  19.8   0    94.4 A     </code></pre>
+4 Student, 004  73.6  15     0    73.8 C-    
+5 Student, 005  93.3  20     0    94.6 A     </code></pre>
 </div>
 </div>
 <ul>
@@ -2823,36 +2856,36 @@ vertical-align: -.125em;
 </ul>
 <p>A missed exam now counts as zero. Look at those students before you finish:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, missed <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, missed, exams, final, letter)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, missed <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, missed, exams, final, letter)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 5
   student      missed exams final letter
   &lt;chr&gt;         &lt;int&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt; 
-1 Student, 009      1  65.9  63.0 D-    </code></pre>
+1 Student, 009      1  65.9  61.2 D-    </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(final<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(final<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 13 × 3
    letter     n percent
    &lt;fct&gt;  &lt;int&gt;   &lt;dbl&gt;
- 1 A         12     6  
- 2 A-        21    10.5
- 3 B+        15     7.5
- 4 B         24    12  
- 5 B-        28    14  
- 6 C+        22    11  
- 7 C         20    10  
- 8 C-        19     9.5
- 9 D+        12     6  
-10 D          8     4  
-11 D-         7     3.5
+ 1 A         17     8.5
+ 2 A-        20    10  
+ 3 B+        18     9  
+ 4 B         16     8  
+ 5 B-        29    14.5
+ 6 C+        23    11.5
+ 7 C         17     8.5
+ 8 C-        18     9  
+ 9 D+        15     7.5
+10 D          5     2.5
+11 D-        10     5  
 12 F         11     5.5
 13 &lt;NA&gt;       1     0.5</code></pre>
 </div>
 </div>
 <p>Students with unresolved work have no final grade yet. Student 012’s syllabus quiz is marked excused in Canvas. An excused quiz is simply left out of an average, but this is the only syllabus quiz, so there’s nothing left to average:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, <span class="fu">is.na</span>(final)) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, final)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, <span class="fu">is.na</span>(final)) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, final)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 4
   student      exams other final
@@ -2861,12 +2894,12 @@ vertical-align: -.125em;
 </div>
 </div>
 <p>Settle each one, then download again. If the work should count, enter a score in Canvas. <strong>Don’t just remove the excuse:</strong> the blank score would become a zero. If the student really is exempt, work out that grade by hand under your syllabus, because this project doesn’t reweight around excused work. Uploads and the letter file are refused until none are left.</p>
-<p>Here, suppose you entered an 18 in Canvas. The code below stands in for downloading again. Then compute the final grades again:</p>
+<p>In the practice course, <code>practice_score()</code> stands in for entering a score in Canvas. Then download again, and compute the final grades again:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> gradebook <span class="sc">|&gt;</span> <span class="fu">mutate</span>(</span>
-<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">score =</span> <span class="fu">if_else</span>(excused, <span class="dv">18</span>, score), <span class="at">excused =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
-<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(final<span class="sc">$</span>final))   <span class="co"># 0, so everyone has a final grade</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">practice_score</span>(<span class="st">&quot;0000012&quot;</span>, <span class="st">&quot;Syllabus quiz&quot;</span>, <span class="dv">18</span>)</span>
+<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> rcanvas<span class="sc">::</span><span class="fu">get_course_gradebook</span>(course<span class="sc">$</span>id)</span>
+<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
+<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(final<span class="sc">$</span>final))   <span class="co"># 0, so everyone has a final grade</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 0</code></pre>
 </div>
@@ -2875,7 +2908,7 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="explain-one-grade">Explain one grade</h2>
 <p>When a student asks how you got their grade, or to check one by hand, use their PeopleSoft ID:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">explain_grade</span>(<span class="st">&quot;0000004&quot;</span>, students, gradebook, course, extra)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb56"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="fu">explain_grade</span>(<span class="st">&quot;0000004&quot;</span>, students, gradebook, course, extra)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 9 × 6
   part            raw score counts points note     
@@ -2883,12 +2916,12 @@ vertical-align: -.125em;
 1 Exam 1           68  78.7  0.32   25.2  &quot;&quot;       
 2 Exam 2           54  65.8  0.2    13.2  &quot;&quot;       
 3 Exam 3           62  73.2  0.28   20.5  &quot;&quot;       
-4 Syllabus quiz    85  85    0.05    4.25 &quot;&quot;       
-5 Quiz 1           50  50    0.075   3.75 &quot;&quot;       
-6 Quiz 2          100 100    0.075   7.5  &quot;&quot;       
-7 Quiz 3           40  40    0       0    &quot;dropped&quot;
+4 Syllabus quiz    90  90    0.05    4.5  &quot;&quot;       
+5 Quiz 1           70  70    0.075   5.25 &quot;&quot;       
+6 Quiz 2           70  70    0.075   5.25 &quot;&quot;       
+7 Quiz 3           70  70    0       0    &quot;dropped&quot;
 8 Extra credit     NA  NA   NA       0    &quot;&quot;       
-9 Final grade      NA  NA   NA      74.3  &quot;C&quot;      </code></pre>
+9 Final grade      NA  NA   NA      73.8  &quot;C-&quot;     </code></pre>
 </div>
 </div>
 <p><code>score</code> includes the curve, <code>counts</code> is that score’s share of the final grade, and <code>points</code> is what it adds. The dropped quiz counts for nothing.</p>
@@ -2897,9 +2930,9 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="send-the-final-grades">Send the final grades</h2>
 <p>Make a second column for final grades, set up like the exam column and called “Final grade” here, and preview the upload. Send and post it in the same steps as the exam grades. Tell students which total counts, because Canvas also shows its own. Finally, write the letter grades to a file of PeopleSoft IDs and letters:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(final)</span>
-<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Final grade&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>final)   <span class="co"># preview only</span></span>
-<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write_letters</span>(final, <span class="fu">file.path</span>(course<span class="sc">$</span>folder, <span class="st">&quot;letters.csv&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(final)</span>
+<span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Final grade&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>final)   <span class="co"># preview only</span></span>
+<span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write_letters</span>(final, <span class="fu">file.path</span>(course<span class="sc">$</span>folder, <span class="st">&quot;letters.csv&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
@@ -2907,8 +2940,8 @@ vertical-align: -.125em;
 <h1>Find students who may need help</h1>
 <p><code>at_risk()</code> lists students with a low exam average, missed exams, a low average on quizzes and other work, or missed quizzes. Run it any time: it uses only what’s been graded or closed so far.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>risk <span class="ot">&lt;-</span> <span class="fu">at_risk</span>(students, gradebook, course)</span>
-<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a>risk <span class="sc">|&gt;</span> <span class="fu">select</span>(student, reason) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb59"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a>risk <span class="ot">&lt;-</span> <span class="fu">at_risk</span>(students, gradebook, course)</span>
+<span id="cb59-2"><a href="#cb59-2" aria-hidden="true" tabindex="-1"></a>risk <span class="sc">|&gt;</span> <span class="fu">select</span>(student, reason) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 5 × 2
   student      reason                                                      
@@ -2917,22 +2950,22 @@ vertical-align: -.125em;
 2 Student, 105 low exam average; low quizzes and other work                
 3 Student, 192 low exam average; low quizzes and other work                
 4 Student, 053 low exam average; low quizzes and other work                
-5 Student, 125 low exam average                                            </code></pre>
+5 Student, 125 low exam average; low quizzes and other work                </code></pre>
 </div>
 </div>
 <p>The full table also has each student’s averages and how many exams and quizzes they missed. By default it flags averages below 64 and two or more missed. Change any of those, or use <code>NULL</code> to turn one off:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb57"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a><span class="fu">at_risk</span>(students, gradebook, course, <span class="at">exam_below =</span> <span class="dv">70</span>, <span class="at">missed_exams =</span> <span class="dv">1</span>,</span>
-<span id="cb57-2"><a href="#cb57-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">work_below =</span> <span class="cn">NULL</span>, <span class="at">missed_work =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a><span class="fu">at_risk</span>(students, gradebook, course, <span class="at">exam_below =</span> <span class="dv">70</span>, <span class="at">missed_exams =</span> <span class="dv">1</span>,</span>
+<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">work_below =</span> <span class="cn">NULL</span>, <span class="at">missed_work =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Mark each quiz <code>closed</code> in <code>course.R</code> once it’s over. <strong>Until then, a blank score isn’t counted as missed.</strong> To see who hasn’t done one assignment, closed or not, use <code>not_scored()</code>:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="fu">not_scored</span>(students, gradebook, <span class="st">&quot;Quiz 1&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="fu">not_scored</span>(students, gradebook, <span class="st">&quot;Quiz 1&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 4
   user_id student      student_id status       
-    &lt;int&gt; &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        
-1       9 Student, 009 0000009    not turned in</code></pre>
+    &lt;dbl&gt; &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        
+1  100009 Student, 009 0000009    not turned in</code></pre>
 </div>
 </div>
 <p>You can write to either list with <code>send_message()</code>, described next. The list is a starting point, not a verdict, so look at each student before you write.</p>
@@ -2944,20 +2977,35 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="message-some-students">Message some students</h2>
 <p><code>send_message()</code> writes to students through the Canvas Inbox. Suppose you want to reach everyone who has no Exam 2 grade yet. Find them first, and check the list. It can also include students whose exam is excused or waiting to be graded:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb60"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 2&quot;</span>, <span class="fu">is.na</span>(grade))</span>
-<span id="cb60-2"><a href="#cb60-2" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="sc">|&gt;</span> <span class="fu">select</span>(user_id, student, exam, grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 2&quot;</span>, <span class="fu">is.na</span>(grade))</span>
+<span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="sc">|&gt;</span> <span class="fu">select</span>(user_id, student, exam, grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 4
   user_id student      exam   grade
-    &lt;int&gt; &lt;chr&gt;        &lt;chr&gt;  &lt;dbl&gt;
-1       9 Student, 009 Exam 2    NA</code></pre>
+    &lt;dbl&gt; &lt;chr&gt;        &lt;chr&gt;  &lt;dbl&gt;
+1  100009 Student, 009 Exam 2    NA</code></pre>
 </div>
 </div>
 <p>Then preview the message, which lists each recipient by name:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="fu">send_message</span>(course<span class="sc">$</span>id, no_exam2<span class="sc">$</span>user_id,</span>
-<span id="cb62-2"><a href="#cb62-2" aria-hidden="true" tabindex="-1"></a>             <span class="at">subject =</span> <span class="st">&quot;Exam 2 makeup&quot;</span>,</span>
-<span id="cb62-3"><a href="#cb62-3" aria-hidden="true" tabindex="-1"></a>             <span class="at">body =</span> <span class="st">&quot;I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a><span class="fu">send_message</span>(course<span class="sc">$</span>id, no_exam2<span class="sc">$</span>user_id,</span>
+<span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a>             <span class="at">subject =</span> <span class="st">&quot;Exam 2 makeup&quot;</span>,</span>
+<span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a>             <span class="at">body =</span> <span class="st">&quot;I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>To 1 student.
+Subject: Exam 2 makeup
+
+I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Nothing sent. Add dry_run = FALSE to send.</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 2
+  user_id name       
+    &lt;dbl&gt; &lt;chr&gt;      
+1  100009 Student 009</code></pre>
+</div>
 </div>
 <p>If the names and the text are right, run it again with <code>dry_run = FALSE</code>.</p>
 <ul>
@@ -2971,8 +3019,8 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="post-an-announcement">Post an announcement</h2>
 <p><code>post_announcement()</code> reaches everyone in the course. The text is HTML, so put each paragraph between <code>&lt;p&gt;</code> and <code>&lt;/p&gt;</code>:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a><span class="fu">post_announcement</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 2 grades&quot;</span>,</span>
-<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;&lt;p&gt;Exam 2 grades are posted.&lt;/p&gt;&lt;p&gt;The median was 81.&lt;/p&gt;&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="fu">post_announcement</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 2 grades&quot;</span>,</span>
+<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;&lt;p&gt;Exam 2 grades are posted.&lt;/p&gt;&lt;p&gt;The median was 81.&lt;/p&gt;&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p><strong>Canvas has no draft announcements.</strong> With <code>dry_run = FALSE</code>, it’s posted at once, and students may be notified. To schedule it instead, add a Houston time, such as <code>post_at = &quot;2027-04-01 09:00&quot;</code>. You can then check, edit, or delete it in Canvas before it goes out.</p>
 </section>

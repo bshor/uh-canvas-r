@@ -5,6 +5,9 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 
 ## Major features
 
+**Practice**
+- Try everything on a made-up class, with no Canvas token and nothing sent.
+
 **Students and scores**
 - Download your roster and gradebook from Canvas. Later refreshes fetch only
   what changed.
@@ -51,8 +54,14 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 made-up class from setup to final grades. It also explains Canvas, PeopleSoft,
 and CougarNet IDs, and what the AccessUH roster adds.
 
+**Practice before you use a real class.** Install the packages (step 2 below), and run
+`source("practice.R")`. It sets up a made-up class of 200 and a pretend Canvas on your
+computer, so you can run all of `workflow.R`, uploads and messages included, without
+a token. Nothing reaches Canvas. Restart R when you're done.
+
 | File | What it's for |
 |---|---|
+| `practice.R` | A made-up course to practice with. |
 | `course-example.R` | Your settings: exams, dates, weights, letter scale. Copy it to `course.R`. |
 | `workflow.R` | The steps, in order. Run it line by line. |
 | `recipes.R` | Short examples of other things rcanvas can do. |

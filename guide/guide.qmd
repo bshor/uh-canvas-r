@@ -27,9 +27,27 @@ knitr::opts_knit$set(root.dir = "..")
 
 This guide takes one course from setup to final grades. The students and scores
 are made up, but the tables are real output from the functions in this project.
-Steps that contact Canvas are shown without being run.
 
 You need basic R: opening a project, running lines, and editing a file.
+
+# Practice first
+
+You can try everything here without a Canvas token or a real class. Install the
+packages below, and then run:
+
+```{r}
+#| eval: false
+source("practice.R")
+```
+
+This sets up the same made-up course the guide uses, with 200 students, and a pretend
+Canvas on your computer. Then work through `workflow.R`. Uploads, messages, and
+announcements all seem to go out, even with `dry_run = FALSE`, but **nothing reaches
+Canvas**. Two students are left for you to sort out: Student 009 missed an exam, and
+Student 012 is excused from the syllabus quiz.
+
+Do this before you edit `course.R`, because the practice course matches the example
+settings. **Restart R when you're done,** or you'll still be using the pretend Canvas.
 
 # Set up once
 
@@ -157,35 +175,8 @@ only what changed.
 
 ```{r}
 #| include: false
-set.seed(2305)
-n <- 200
-students <- tibble(user_id = 1:n, student = sprintf("Student, %03d", 1:n),
-                   student_id = sprintf("%07d", 1:n),
-                   cougarnet = sprintf("cougar%03d", 1:n))
-ability <- rnorm(n, 0.68, 0.12)
-exam_scores <- function(id, day) tibble(
-  user_id = 1:n, assignment_id = id, assignment_name = paste("Exam", id - 1000),
-  score = round(50 * pmin(pmax(ability + rnorm(n, 0, 0.08), 0.2), 1)),
-  submitted_at = paste0(day, "T18:00:00Z"))
-gradebook <- bind_rows(
-  exam_scores(1001, "2027-02-18"), exam_scores(1002, "2027-03-25"),
-  exam_scores(1003, "2027-04-29"),
-  tibble(user_id = 1:n, assignment_id = 1004, assignment_name = "Syllabus quiz",
-         score = sample(14:20, n, TRUE), submitted_at = "2027-01-25T18:00:00Z"),
-  tibble(user_id = rep(1:n, 3), assignment_id = rep(1005:1007, each = n),
-         assignment_name = paste("Quiz", assignment_id - 1004),
-         score = round(10 * pmin(pmax(rep(ability, 3) + rnorm(3 * n, 0.08, 0.12), 0.2), 1)),
-         submitted_at = "2027-03-01T18:00:00Z")) |>
-  # Student 6 takes the Exam 1 makeup, student 9 never takes Exam 2 or two of the
-  # quizzes, and student 12's syllabus quiz is excused.
-  mutate(submitted_at = if_else(user_id == 6 & assignment_id == 1001,
-                                "2027-02-22T18:00:00Z", submitted_at),
-         none = user_id == 9 & assignment_id %in% c(1002, 1005, 1006),
-         excused = user_id == 12 & assignment_id == 1004,
-         score = if_else(none | excused, NA, score),
-         submitted_at = if_else(none | excused, NA, submitted_at),
-         workflow_state = if_else(none, "unsubmitted", "graded"),
-         grade_matches_current_submission = TRUE)
+source("practice.R")
+source("course-example.R")
 ```
 
 # Know your IDs
@@ -436,7 +427,7 @@ In Canvas, first:
 Preview the upload, using the new column's name:
 
 ```{r}
-#| eval: false
+#| message: true
 ready <- not_held(exam1)
 upload_grades(course$id, "Exam 1 curved", ready$user_id, ready$grade)
 ```
@@ -523,12 +514,12 @@ student really is exempt, work out that grade by hand under your syllabus, becau
 this project doesn't reweight around excused work. Uploads and the letter file are
 refused until none are left.
 
-Here, suppose you entered an 18 in Canvas. The code below stands in for downloading
-again. Then compute the final grades again:
+In the practice course, `practice_score()` stands in for entering a score in Canvas.
+Then download again, and compute the final grades again:
 
 ```{r}
-gradebook <- gradebook |> mutate(
-  score = if_else(excused, 18, score), excused = FALSE)
+practice_score("0000012", "Syllabus quiz", 18)
+gradebook <- rcanvas::get_course_gradebook(course$id)
 final <- grade_course(students, gradebook, course, extra_credit = extra)
 sum(is.na(final$final))   # 0, so everyone has a final grade
 ```
@@ -611,7 +602,7 @@ no_exam2 |> select(user_id, student, exam, grade)
 Then preview the message, which lists each recipient by name:
 
 ```{r}
-#| eval: false
+#| message: true
 send_message(course$id, no_exam2$user_id,
              subject = "Exam 2 makeup",
              body = "I don't have an Exam 2 score for you yet. Do you need a makeup?")

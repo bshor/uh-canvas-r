@@ -565,7 +565,7 @@ upload_grades <- function(course_id, column, user_id, grade,
   replaced <- sum(!is.na(plan$current))
   message("Course ", course_id, ", assignment ", assignment_id, ", ", column$name, ": ",
           nrow(plan) - replaced, " new, ", replaced, " changed, ",
-          length(user_id) - nrow(plan), " unchanged. Grades run from ",
+          length(user_id) - nrow(plan), " unchanged.\nGrades run from ",
           min(grade), " to ", max(grade), ".")
   if (any(grade > 100))
     warning(sum(grade > 100), " grades are above 100. Check that's right.", call. = FALSE)
@@ -646,7 +646,7 @@ send_message <- function(course_id, user_id, subject, body, copy = NULL, dry_run
   to <- tibble(user_id) |> left_join(filter(people, student), by = "user_id") |>
     select(user_id, name)
   staff <- unique(people$name[people$user_id %in% copy])
-  message("To ", nrow(to), " students, in separate threads",
+  message("To ", nrow(to), if (nrow(to) == 1) " student" else " students, in separate threads",
           if (length(copy) > 0) paste0(", each with ", toString(staff)), ".\n",
           "Subject: ", subject, "\n\n", body, "\n")
   if (dry_run) {

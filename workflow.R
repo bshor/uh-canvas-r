@@ -1,4 +1,5 @@
 # Run this line by line. Nothing changes in Canvas until you use dry_run = FALSE.
+# To practice on a made-up class first, run source("practice.R") and then this file.
 
 source("canvas.R")
 source("course.R")
