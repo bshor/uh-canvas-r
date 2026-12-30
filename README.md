@@ -129,5 +129,6 @@ GitHub issues.
 `testthat::test_dir("tests")` checks the arithmetic and the upload safeguards
 with made-up students. It never contacts Canvas.
 
-To rebuild the guide after changing `guide/guide.Rmd` (the PDF needs LaTeX):
-`install.packages("rmarkdown")`, then `rmarkdown::render("guide/guide.Rmd", "all")`.
+The guide is a [Quarto](https://quarto.org) document. To rebuild it after changing
+`guide/guide.qmd`, run `quarto render guide/guide.qmd` in a terminal (the PDF needs
+LaTeX).
