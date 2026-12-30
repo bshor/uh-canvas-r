@@ -89,6 +89,17 @@ source("course-example.R")
 course$exams
 ```
 
+The example also has a letter scale. Each number is the lowest score for that letter,
+and anything below the last one is an F:
+
+```{r}
+course$scale
+```
+
+Keep it, or replace it with your own in `course.R`. Any set of letters and cutoffs
+works, such as `c("A" = 90, "B" = 80, "C" = 70, "D" = 60)`. Final grades are rounded
+to two decimals, not to whole numbers, so a 93.99 is an A- on the example scale.
+
 # Download students and grades
 
 ```{r, eval=FALSE}

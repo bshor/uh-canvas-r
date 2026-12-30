@@ -38,7 +38,9 @@ course <- list(
     exam       = character()          # c("Exam 1",  "Exam 3")
   ),
 
-  # Lowest score for each letter. Anything below the last one is an F.
+  # Lowest score for each letter. Anything below the last one is an F, so don't
+  # list F. Keep this scale or use your own, such as
+  # c("A" = 90, "B" = 80, "C" = 70, "D" = 60).
   scale = c("A" = 94, "A-" = 90, "B+" = 87, "B" = 84, "B-" = 80, "C+" = 77,
             "C" = 74, "C-" = 70, "D+" = 67, "D" = 64, "D-" = 61)
 )

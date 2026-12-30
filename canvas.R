@@ -80,6 +80,7 @@ check_course <- function(course) {
   need(is.numeric(scale) && all(is.finite(scale)) && !anyDuplicated(scale) &&
          !is.null(names(scale)) && no_blanks(names(scale)) && !anyDuplicated(names(scale)),
        "scale needs a different letter and a different number for each cutoff.")
+  need(!"F" %in% names(scale), "Leave F out of scale. It's anything below the last cutoff.")
 }
 
 # Stops if a max in course.R differs from the points possible in Canvas.

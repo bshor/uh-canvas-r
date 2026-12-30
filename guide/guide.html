@@ -1567,6 +1567,16 @@ course$exams</code></pre>
 ## 1 Exam 1          1001    50 2027-02-18 FALSE      0     0
 ## 2 Exam 2          1002    50 2027-03-25 FALSE      0     0
 ## 3 Exam 3          1003    50 2027-04-29 FALSE      0     0</code></pre>
+<p>The example also has a letter scale. Each number is the lowest score
+for that letter, and anything below the last one is an F:</p>
+<pre class="r"><code>course$scale</code></pre>
+<pre><code>##  A A- B+  B B- C+  C C- D+  D D- 
+## 94 90 87 84 80 77 74 70 67 64 61</code></pre>
+<p>Keep it, or replace it with your own in <code>course.R</code>. Any
+set of letters and cutoffs works, such as
+<code>c(&quot;A&quot; = 90, &quot;B&quot; = 80, &quot;C&quot; = 70, &quot;D&quot; = 60)</code>. Final grades are
+rounded to two decimals, not to whole numbers, so a 93.99 is an A- on
+the example scale.</p>
 </div>
 <div id="download-students-and-grades" class="section level1">
 <h1>Download students and grades</h1>

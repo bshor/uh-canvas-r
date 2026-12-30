@@ -40,6 +40,17 @@ test_that("letters change exactly at the cutoffs", {
                c("A", "A", "A-", "A-", "D-", "F", "F"))
 })
 
+test_that("another letter scale works", {
+  course$scale <- c("A" = 90, "B" = 80, "C" = 70, "D" = 60)
+  final <- grade_course(students, gradebook, course)
+  expect_equal(final$letter, letter_grade(final$final, course$scale))
+  expect_equal(letter_grade(c(90, 89.99, 60, 59.99), course$scale), c("A", "B", "D", "F"))
+  expect_equal(as.character(letter_table(final$letter, course$scale)$letter),
+               c("A", "B", "C", "D", "F"))
+  course$scale <- c(course$scale, "F" = 0)
+  expect_error(check_course(course), "Leave F out")
+})
+
 test_that("only unexcused makeups lose the curve", {
   exams <- grade_exams(students, gradebook, course)
   expect_equal(filter(exams, exam == "Exam 1")$grade, c(81, 64, 100))

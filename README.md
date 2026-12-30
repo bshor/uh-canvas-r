@@ -18,7 +18,8 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 - **Variable exam weights:** each student's best exam can count most and the
   worst least. Equal weights give a plain average, and a last weight of 0 drops
   the lowest exam.
-- Combine exams with other graded work and extra credit, on your own letter scale.
+- Combine exams with other graded work and extra credit.
+- Use the plus and minus letter scale provided, or your own.
 - Hold back a final grade when work is still unresolved, instead of guessing.
   Blank scores become zeros only when you say an exam or assignment is closed.
 
@@ -34,7 +35,7 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 ## Start here
 
 **Read the guide:** [PDF](guide/guide.pdf), or
-[HTML](guide/guide.html) (download it and open it in your browser). It takes a
+[web page](https://bshor.github.io/uh-canvas-r/guide/guide.html). It takes a
 made-up class from setup to final grades. It also explains Canvas, PeopleSoft,
 and CougarNet IDs, and what the AccessUH roster adds.
 
