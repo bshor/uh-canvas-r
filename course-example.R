@@ -37,7 +37,12 @@ course <- list(
     1004,           20,   FALSE,   0.10
   ),
 
-  # Excused makeups, by PeopleSoft ID (in quotes).
+  # TRUE curves every makeup like the regular exam. FALSE curves only the makeups
+  # listed under excused, and the rest keep their raw score.
+  curve_unexcused_makeups = TRUE,
+
+  # Excused makeups, by PeopleSoft ID (in quotes). They change grades only if the
+  # setting above is FALSE.
   excused = tibble(
     student_id = character(),         # c("0000001", "0000002")
     exam       = character()          # c("Exam 1",  "Exam 3")

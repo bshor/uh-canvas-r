@@ -326,17 +326,27 @@ compare_curves(exams, "Exam 1", curve = 0, plus = 0, scale = course$scale,
                rule = function(raw, curve, plus) sqrt(raw))
 ```
 
-## Excuse a makeup
+## Decide how to treat makeups
 
-An exam taken after `last_day` is a makeup, and it isn't curved unless you excuse
-it. Student 006 took a makeup, so the grade matches the raw score:
+An exam taken after `last_day` is a makeup. **Makeups are curved like the regular
+exam unless you say otherwise.** Student 006 took one:
 
 ```{r}
 filter(exam1, makeup) |> select(student, student_id, raw, grade, excused)
 ```
 
-To excuse it, add the student's PeopleSoft ID to the `excused` table in
-`course.R`, and grade again. The code below does the same for the example:
+If your policy is to curve only excused makeups, set `curve_unexcused_makeups` to
+`FALSE` in `course.R`. The code below does the same for the example. The grade now
+matches the raw score:
+
+```{r}
+course$curve_unexcused_makeups <- FALSE
+grade_exams(students, gradebook, course) |>
+  filter(makeup) |> select(student, student_id, raw, grade, excused)
+```
+
+Under that policy, add each excused student's PeopleSoft ID to the `excused` table,
+and those makeups are curved again:
 
 ```{r}
 course$excused <- tribble(

@@ -13,7 +13,7 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 **Exams**
 - Use a flat curve, a square-root curve, both, or your own formula, and compare the
   results side by side before you choose.
-- Treat makeups separately, and curve only the ones you excuse.
+- Find makeups by date. Curve them all, or only the ones you excuse.
 
 **Final grades**
 - **Variable exam weights:** each student's best exam can count most and the
@@ -85,8 +85,9 @@ Then open `workflow.R` and start at the top.
 - **Curve:** `raw + curve * sqrt(1 - raw) + plus`, with scores as proportions
   and a maximum of 1. Set both numbers to 0 for no curve, or only `curve` to 0 for a
   flat one. For another formula, set `curve_rule` in `course.R`.
-- **Makeups:** an exam taken after `last_day` is a makeup. It's curved only if
-  you list the student under `excused`.
+- **Makeups:** an exam taken after `last_day` is a makeup. Makeups are curved like
+  the regular exam. To curve only the ones you list under `excused`, set
+  `curve_unexcused_makeups` to `FALSE`.
 - **Missed work** counts as zero once you set `closed` to `TRUE` for it in
   `course.R`. Until then, the student has no final grade.
 - **Unresolved work** gives no final grade, instead of a zero: anything Canvas

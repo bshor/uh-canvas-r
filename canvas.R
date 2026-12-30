@@ -75,6 +75,9 @@ check_course <- function(course) {
        "exam_share and the other_work shares must be 0 or more and add up to 1.")
   need(no_blanks(excused$student_id) && !anyDuplicated(excused[c("student_id", "exam")]),
        "excused has a blank ID, or lists a student twice for the same exam.")
+  need(is.null(course$curve_unexcused_makeups) || isTRUE(course$curve_unexcused_makeups) ||
+         isFALSE(course$curve_unexcused_makeups),
+       "curve_unexcused_makeups must be TRUE or FALSE.")
   need(is.null(course$curve_rule) || is.function(course$curve_rule),
        "curve_rule must be a function.")
   need(all(excused$exam %in% exams$exam),
@@ -168,8 +171,8 @@ exam_grade <- function(raw, use_curve, curve, plus, rule = NULL) {
 
 # One row per student per exam. Once an exam is closed, a student who never took it
 # has grade 0 and `missed` TRUE. Unresolved work has grade NA (see add_points). An
-# exam taken after `last_day` is a makeup, which is curved only if the student is
-# listed in `excused`.
+# exam taken after `last_day` is a makeup. It's curved like any other exam, unless
+# curve_unexcused_makeups is FALSE and the student isn't listed in `excused`.
 grade_exams <- function(students, gradebook, course) {
   check_students(students)
   check_course(course)
@@ -186,7 +189,8 @@ grade_exams <- function(students, gradebook, course) {
                          tz = course$timezone),
       makeup = coalesce(taken_on > as.Date(last_day), FALSE),
       excused = coalesce(excused, FALSE),
-      grade = exam_grade(raw, !makeup | excused, curve, plus, course$curve_rule),
+      curved = !makeup | excused | !isFALSE(course$curve_unexcused_makeups),
+      grade = exam_grade(raw, curved, curve, plus, course$curve_rule),
       letter = letter_grade(grade, course$scale)
     )
   if (any(!is.na(exams$submitted_at) & is.na(exams$taken_on)))
@@ -196,7 +200,7 @@ grade_exams <- function(students, gradebook, course) {
     message(undated, " scores have no submission date (paper exams, for example), ",
             "so they count as regular exams, not makeups.")
   select(exams, user_id, student, student_id, exam, raw, grade, letter,
-         missed, taken_on, makeup, excused)
+         missed, taken_on, makeup, excused, curved)
 }
 
 # One row per student. Exams are weighted from each student's best to worst.
@@ -257,8 +261,7 @@ compare_curves <- function(exams, which_exam, curve, plus, scale, rule = NULL) {
   expand.grid(curve = curve, plus = plus) |>
     rowwise() |>
     mutate(
-      grades = list(exam_grade(taken$raw, !taken$makeup | taken$excused, curve, plus,
-                               rule)),
+      grades = list(exam_grade(taken$raw, taken$curved, curve, plus, rule)),
       median = median(grades),
       A = share(letter_grade(grades, scale), "A"),
       DF = share(letter_grade(grades, scale), c("D", "F"))

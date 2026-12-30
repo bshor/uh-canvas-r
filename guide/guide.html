@@ -1881,7 +1881,7 @@ Compare some options:</p>
 ## 3   0.2  0      79.3  17.5  22.5
 ## 4   0    0.05   73    11.5  43  
 ## 5   0.1  0.05   78.7  17.5  26.5
-## 6   0.2  0.05   84.3  30.5  13.5</code></pre>
+## 6   0.2  0.05   84.3  30.5  13</code></pre>
 <p><code>A</code> is the percent of students earning an A or A-, and
 <code>DF</code> is the percent earning a D+ or lower. Put your choice in
 the <code>curve</code> and <code>plus</code> columns of
@@ -1905,10 +1905,10 @@ letter_table(exam1$letter, course$scale)</code></pre>
 ##  6 C+        11     5.5
 ##  7 C         19     9.5
 ##  8 C-        24    12  
-##  9 D+        13     6.5
+##  9 D+        14     7  
 ## 10 D          7     3.5
 ## 11 D-        12     6  
-## 12 F         21    10.5</code></pre>
+## 12 F         20    10</code></pre>
 </div>
 <div id="use-a-different-curve" class="section level2">
 <h2>Use a different curve</h2>
@@ -1927,21 +1927,31 @@ for each exam as <code>curve</code>, such as 0.96:</p>
 <pre><code>## # A tibble: 1 × 5
 ##   curve  plus median     A    DF
 ##   &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
-## 1     0     0   82.5  17.5  10.5</code></pre>
+## 1     0     0   82.5  17.5    10</code></pre>
 </div>
-<div id="excuse-a-makeup" class="section level2">
-<h2>Excuse a makeup</h2>
-<p>An exam taken after <code>last_day</code> is a makeup, and it isn’t
-curved unless you excuse it. Student 006 took a makeup, so the grade
-matches the raw score:</p>
+<div id="decide-how-to-treat-makeups" class="section level2">
+<h2>Decide how to treat makeups</h2>
+<p>An exam taken after <code>last_day</code> is a makeup.
+<strong>Makeups are curved like the regular exam unless you say
+otherwise.</strong> Student 006 took one:</p>
 <pre class="r"><code>filter(exam1, makeup) |&gt; select(student, student_id, raw, grade, excused)</code></pre>
 <pre><code>## # A tibble: 1 × 5
 ##   student      student_id   raw grade excused
 ##   &lt;chr&gt;        &lt;chr&gt;      &lt;dbl&gt; &lt;dbl&gt; &lt;lgl&gt;  
+## 1 Student, 006 0000006     0.56  67.6 FALSE</code></pre>
+<p>If your policy is to curve only excused makeups, set
+<code>curve_unexcused_makeups</code> to <code>FALSE</code> in
+<code>course.R</code>. The code below does the same for the example. The
+grade now matches the raw score:</p>
+<pre class="r"><code>course$curve_unexcused_makeups &lt;- FALSE
+grade_exams(students, gradebook, course) |&gt;
+  filter(makeup) |&gt; select(student, student_id, raw, grade, excused)</code></pre>
+<pre><code>## # A tibble: 1 × 5
+##   student      student_id   raw grade excused
+##   &lt;chr&gt;        &lt;chr&gt;      &lt;dbl&gt; &lt;dbl&gt; &lt;lgl&gt;  
 ## 1 Student, 006 0000006     0.56    56 FALSE</code></pre>
-<p>To excuse it, add the student’s PeopleSoft ID to the
-<code>excused</code> table in <code>course.R</code>, and grade again.
-The code below does the same for the example:</p>
+<p>Under that policy, add each excused student’s PeopleSoft ID to the
+<code>excused</code> table, and those makeups are curved again:</p>
 <pre class="r"><code>course$excused &lt;- tribble(
   ~student_id, ~exam,
   &quot;0000006&quot;,   &quot;Exam 1&quot;

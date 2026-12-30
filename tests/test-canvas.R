@@ -8,6 +8,7 @@ source(file.path(root, "course-example.R"), local = TRUE)
 course$exams$curve <- 0.2
 course$exams$plus <- 0.05
 course$exams$closed <- TRUE
+course$curve_unexcused_makeups <- FALSE     # the stricter rule; TRUE is tested below
 course$other_work$closed <- TRUE
 students <- tibble(user_id = 1:3, student = c("A, A", "B, B", "C, C"),
                    student_id = c("0000001", "0000002", "0000003"))
@@ -72,7 +73,21 @@ test_that("another letter scale works", {
   expect_error(check_course(course), "Leave F out")
 })
 
-test_that("only unexcused makeups lose the curve", {
+test_that("makeups are curved by default", {
+  grades <- function(course)
+    filter(grade_exams(students, gradebook, course), exam == "Exam 1")$grade
+  for (setting in list(TRUE, NULL)) {
+    course$curve_unexcused_makeups <- setting
+    expect_equal(grades(course), c(81, 81, 100))
+  }
+  shown <- compare_curves(grade_exams(students, gradebook, course), "Exam 1", 0.2, 0.05,
+                          course$scale)
+  expect_equal(shown$DF, 0)
+  course$curve_unexcused_makeups <- NA
+  expect_error(check_course(course), "TRUE or FALSE")
+})
+
+test_that("with the stricter rule, only unexcused makeups lose the curve", {
   exams <- grade_exams(students, gradebook, course)
   expect_equal(filter(exams, exam == "Exam 1")$grade, c(81, 64, 100))
   course$excused <- tibble(student_id = "0000002", exam = "Exam 1")
