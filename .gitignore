@@ -1,0 +1,13 @@
+# Student records and course settings never go to GitHub
+course.R
+data/
+*.csv
+*.xls
+*.xlsx
+*.rds
+*.RData
+.Renviron
+
+.Rproj.user
+.Rhistory
+.DS_Store
