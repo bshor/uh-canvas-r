@@ -527,6 +527,240 @@ explain_grade <- function(id, students, gradebook, course, extra_credit = NULL) 
     select(part, raw, score, counts, points, note)
 }
 
+# ---- Exam questions ---------------------------------------------------------
+# These work with Classic Quizzes, not New Quizzes. They only read from Canvas.
+
+# Every page of one Canvas API request, as a list.
+read_canvas <- function(path, query = list(per_page = 100)) {
+  pages <- list()
+  while (!is.null(path)) {
+    response <- rcanvas::do_query(path, query, process_response = FALSE)
+    text <- rawToChar(response$content)
+    Encoding(text) <- "UTF-8"
+    pages[[length(pages) + 1]] <- jsonlite::fromJSON(text, simplifyVector = FALSE)
+    links <- strsplit(paste0("", httr::headers(response)$link), ",")[[1]]
+    following <- grep("rel=\"next\"", links, value = TRUE)
+    path <- if (length(following) == 1) sub(".*<(.*)>.*", "\\1", following)
+    path <- if (!is.null(path)) sub("^/api/v1/", "", path)     # some are only partial
+    query <- NULL                       # the next page's address already includes it
+  }
+  if (length(pages) == 1) pages[[1]] else do.call(c, pages)
+}
+
+find_quiz <- function(course_id, exam) {
+  need(length(exam) == 1 && !is.na(exam), "Give one exam name.")
+  quizzes <- rcanvas::get_course_quizzes(course_id)
+  found <- if (NROW(quizzes) == 0) quizzes else filter(quizzes, trimws(title) == trimws(exam))
+  need(NROW(found) > 0, paste0("No Classic Quiz is named \"", exam, "\". Check the name. ",
+                               "This doesn't work with New Quizzes or paper exams."))
+  need(nrow(found) == 1, paste0("More than one quiz is named \"", exam, "\"."))
+  found
+}
+
+plain_text <- function(html) {
+  text <- gsub("<[^>]+>", " ", paste0("", html))
+  codes <- c("&nbsp;" = " ", "&lt;" = "<", "&gt;" = ">", "&quot;" = "\"", "&#39;" = "'",
+             "&amp;" = "&")
+  for (code in names(codes)) text <- gsub(code, codes[[code]], text, fixed = TRUE)
+  trimws(gsub("[[:space:]]+", " ", text))
+}
+
+# Who got which question right on one exam. `answers` has one row per student per
+# question, and `questions` has the text, the correct answer, and the wrong answer
+# chosen most. A question left blank is wrong. A question a student was never shown has
+# no row. If a student took the exam more than once, only the first attempt counts.
+get_answers <- function(course_id, exam, students) {
+  quiz <- find_quiz(course_id, exam)
+  taken <- read_canvas(c("courses", course_id, "assignments", quiz$assignment_id, "submissions"),
+                       list("include[]" = "submission_history", per_page = 100))
+  answers <- bind_rows(lapply(taken, function(submission) {
+    tries <- Filter(function(try) length(try$submission_data) > 0, submission$submission_history)
+    if (length(tries) == 0) return(NULL)
+    number <- vapply(tries, function(try) as.numeric(try$attempt), 1)
+    first <- tries[[max(which(number == min(number)))]]$submission_data
+    tibble(user_id = submission$user_id,
+           question_id = vapply(first, function(q) as.character(q$question_id), ""),
+           # Canvas uses other words here for essays and partial credit.
+           correct = vapply(first, function(q) if (is.logical(q$correct)) q$correct else NA, NA))
+  }))
+  if (nrow(answers) > 0) answers <- filter(answers, user_id %in% students$user_id)
+  need(nrow(answers) > 0, paste0("Canvas has no answers for \"", exam, "\" yet."))
+
+  scored <- summarize(answers, all = !anyNA(correct), .by = question_id)
+  if (!all(scored$all))
+    message("Left out ", sum(!scored$all), " questions that aren't simply right or wrong, ",
+            "such as essays or questions with partial credit.")
+  answers <- filter(answers, question_id %in% scored$question_id[scored$all])
+  need(nrow(answers) > 0, "None of these questions is simply right or wrong.")
+
+  # Canvas can take a minute to put this together for a big class.
+  retakes <- if (isTRUE(quiz$allowed_attempts == 1)) "false" else "true"
+  details <- read_canvas(c("courses", course_id, "quizzes", quiz$id, "statistics"),
+                         list(all_versions = retakes))$quiz_statistics[[1]]$question_statistics
+  questions <- bind_rows(lapply(details, function(q) {
+    choices <- Filter(function(a) !is.null(a$text) && a$text != "No Answer", q$answers)
+    right <- vapply(choices, function(a) isTRUE(a$correct), NA)
+    count <- vapply(choices, function(a) as.numeric(max(a$responses, 0)), 1)
+    text <- vapply(choices, function(a) plain_text(a$text), "")
+    wrong <- !right & count > 0
+    tibble(question_id = as.character(q$id), question = plain_text(q$question_text),
+           answer = paste(text[right], collapse = " | "),
+           top_wrong = if (any(wrong)) text[wrong][which.max(count[wrong])] else "",
+           # The same question can be in two banks, such as one for makeups. Copies count
+           # as one question if the wording, choices, and correct answer are identical.
+           content = if (length(text) == 0) question_id else
+             paste(c(q$question_type, q$question_text, sort(paste(text, right))),
+                   collapse = "\r"))
+  }))
+  questions <- left_join(distinct(answers, question_id), questions, by = "question_id") |>
+    mutate(first_id = first(question_id), .by = content) |>
+    mutate(first_id = if_else(is.na(content), question_id, first_id))
+  answers$question_id <- questions$first_id[match(answers$question_id, questions$question_id)]
+  list(answers = distinct(answers, user_id, question_id, .keep_all = TRUE),
+       questions = filter(questions, question_id == first_id) |> select(-content, -first_id))
+}
+
+# How each question performed, with the ones to look at first. `discrimination` is the
+# correlation between getting this question right and the share right on the rest of the
+# exam. Below 0, weaker students did better on it than stronger ones, so `check` says to
+# check the answer key. "weak" means it hardly separates stronger students from weaker.
+analyze_questions <- function(exam_answers, min_students = 30) {
+  exam_answers$answers |>
+    mutate(rest = if (n() > 1) (sum(correct) - correct) / (n() - 1) else NA, .by = user_id) |>
+    summarize(
+      students = n(), percent_correct = round(100 * mean(correct), 1),
+      discrimination = if (n() > 2 && isTRUE(sd(correct) > 0 && sd(rest) > 0))
+        round(cor(correct, rest), 2) else NA,
+      .by = question_id
+    ) |>
+    mutate(check = case_when(
+      students < min_students ~ "too few students",
+      discrimination < 0 ~ "check the answer key",
+      percent_correct < 25 ~ "very hard",
+      discrimination < 0.1 ~ "weak",
+      .default = ""
+    )) |>
+    left_join(exam_answers$questions, by = "question_id") |>
+    arrange(check == "", students < min_students, discrimination)
+}
+
+# An item response theory (IRT) model, the two-parameter logistic, for big classes. For
+# each question, `slope` is how sharply it separates students, and `low` and `high` are
+# its 95% interval. `difficulty` is the ability a student needs for an even chance, where
+# 0 is the average student and most students are between -2 and 2. It's NA when the slope
+# is too flat for it to mean anything. Questions with fewer than `min_answers` are left out.
+fit_irt <- function(exam_answers, min_students = 200, min_answers = 30) {
+  need(requireNamespace("mirt", quietly = TRUE), "Run install.packages(\"mirt\") first.")
+  answers <- exam_answers$answers
+  people <- n_distinct(answers$user_id)
+  need(people >= min_students,
+       paste0("Only ", people, " students took this exam, and this model needs about ",
+              min_students, ". Use analyze_questions() instead."))
+  usable <- summarize(answers, enough = n() >= min_answers,
+                      varies = n_distinct(correct) == 2, .by = question_id)
+  keep <- usable$question_id[usable$enough & usable$varies]
+  if (length(keep) < nrow(usable))
+    message("Left out ", sum(!usable$enough), " questions with fewer than ", min_answers,
+            " answers, and ", sum(usable$enough & !usable$varies),
+            " that everyone got right or everyone got wrong.")
+  need(length(keep) >= 10, paste("Only", length(keep), "questions have enough answers, and",
+                                 "this model needs 10. Use analyze_questions() instead."))
+
+  ids <- unique(answers$user_id)
+  table <- matrix(NA_real_, length(ids), length(keep), dimnames = list(NULL, keep))
+  answers <- filter(answers, question_id %in% keep)
+  table[cbind(match(answers$user_id, ids), match(answers$question_id, keep))] <- answers$correct
+  table <- as.data.frame(table[rowSums(!is.na(table)) > 0, , drop = FALSE], optional = TRUE)
+
+  # Mild priors keep a question with few answers from getting an extreme estimate.
+  start <- mirt::mirt(table, 1, "2PL", pars = "values", verbose = FALSE)
+  slopes <- start$name == "a1"
+  start$prior.type[slopes | start$name == "d"] <- "norm"
+  start$prior_1[slopes] <- 1
+  start$prior_2[slopes] <- 1
+  start$prior_1[start$name == "d"] <- 0
+  start$prior_2[start$name == "d"] <- 2.5
+  model <- mirt::mirt(table, 1, "2PL", pars = start, SE = TRUE, verbose = FALSE,
+                      technical = list(NCYCLES = 3000))
+  need(mirt::extract.mirt(model, "converged"),
+       "The model didn't settle on an answer. Use analyze_questions() instead.")
+  found <- mirt::coef(model, printSE = TRUE)[keep]
+  value <- function(row, column) vapply(found, function(x) x[row, column], 1, USE.NAMES = FALSE)
+  slope <- value("par", "a1")
+  error <- value("SE", "a1")
+  tibble(question_id = keep, answers = unname(colSums(!is.na(table))),
+         slope = round(slope, 2), low = round(slope - 1.96 * error, 2),
+         high = round(slope + 1.96 * error, 2),
+         difficulty = if_else(slope >= 0.35, round(-value("par", "d") / slope, 2), NA)) |>
+    left_join(exam_answers$questions, by = "question_id") |>
+    arrange(slope)
+}
+
+# Saves an exam's settings, questions, and answer keys, including every question in the
+# banks it draws from. questions.csv is for reading, and the .json files have everything
+# Canvas sent. Pictures aren't included, and Canvas can't import these files.
+back_up_exam <- function(course_id, exam, folder = "data") {
+  quiz <- find_quiz(course_id, exam)
+  path <- c("courses", course_id, "quizzes", quiz$id)
+  settings <- read_canvas(path)
+  groups <- read_canvas(c(path, "groups"))
+  groups <- unlist(unname(groups[names(groups) == "quiz_groups"]), recursive = FALSE)
+  problems <- character()
+  read_or_note <- function(path, what) tryCatch(read_canvas(path), error = function(e) {
+    problems <<- c(problems, paste0(what, " (", conditionMessage(e), ")"))
+    NULL
+  })
+  number <- function(x) if (is.null(x)) 0 else x
+
+  # Canvas can refuse this list after a course ends. That matters only if the exam has
+  # questions that don't come from a bank.
+  bank_of <- lapply(groups, function(g) g$assessment_question_bank_id)
+  outside <- number(settings$question_count) -
+    sum(vapply(groups, function(g) number(g$pick_count), 1))
+  own <- tryCatch(read_canvas(c(path, "questions")), error = function(e) NULL)
+  in_group <- lapply(own, function(q) q$quiz_group_id)
+  if (sum(lengths(in_group) == 0) < outside)
+    problems <- c(problems, "questions that aren't in a bank")
+  for (g in groups[lengths(bank_of) == 0])
+    if (!g$id %in% unlist(in_group)) problems <- c(problems, paste("question group", g$name))
+
+  banks <- lapply(unique(unlist(bank_of)), function(id) {
+    about <- read_or_note(c("question_banks", id), paste("question bank", id))
+    questions <- if (!is.null(about))
+      read_or_note(c("question_banks", id, "questions"), paste("question bank", about$title))
+    list(id = id, title = about$title, questions = questions)
+  })
+
+  name <- gsub("(^-|-$)", "", gsub("[^a-z0-9]+", "-", tolower(exam)))
+  folder <- file.path(folder, paste0("exam-backup-", name, "-",
+                                     format(Sys.time(), "%Y-%m-%d-%H%M%S")))
+  need(!dir.exists(folder), "There's already a backup from this second. Try again.")
+  dir.create(folder, recursive = TRUE)
+  save <- function(x, file) jsonlite::write_json(x, file.path(folder, file), pretty = TRUE,
+                                                 auto_unbox = TRUE, null = "null", digits = NA)
+  save(settings, "settings.json")
+  save(groups, "groups.json")
+  save(own, "own-questions.json")
+  save(banks, "banks.json")
+  readable <- function(questions, bank) bind_rows(lapply(questions, function(q) {
+    text <- vapply(q$answers, function(a)
+      plain_text(if (length(a$html) && nzchar(a$html)) a$html else a$text), "")
+    right <- vapply(q$answers, function(a) isTRUE(a$weight > 0), NA)
+    tibble(bank, question_id = as.character(q$id), type = q$question_type,
+           question = plain_text(q$question_text), answers = paste(text, collapse = " | "),
+           correct = paste(text[right], collapse = " | "))
+  }))
+  table <- bind_rows(readable(own, "(not in a bank)"),
+                     lapply(banks, function(b) readable(b$questions, paste0("", b$title))))
+  readr::write_excel_csv(table, file.path(folder, "questions.csv"))
+  message("Saved ", nrow(table), " questions from ", length(banks), " banks and the exam ",
+          "itself in ", folder, ". It has the answer key, so keep it private.")
+  if (length(problems) > 0)
+    warning("This backup is incomplete. Canvas didn't give: ",
+            paste(problems, collapse = "; "), ".", call. = FALSE)
+  invisible(folder)
+}
+
 # ---- Send -------------------------------------------------------------------
 
 # Finds a Canvas assignment by its exact name, or by its ID.

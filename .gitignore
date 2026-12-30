@@ -1,6 +1,7 @@
 # Student records and course settings never go to GitHub
 course.R*
 data/
+exam-backup-*/
 *.csv
 *.xls
 *.xlsx

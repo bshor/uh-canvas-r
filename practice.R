@@ -62,6 +62,44 @@ local({
     select(-none)
 })
 
+# ---- The questions on Exam 1 ----
+
+# Everyone sees the same 50 questions, and each student's right answers add up to their
+# Exam 1 score. Question 7 has the wrong answer key, and question 20 is a guess for everyone.
+local({
+  exam1 <- filter(pretend$submissions, assignment_id == 1001)
+  ease <- rnorm(50, 0, 1)
+  slope <- runif(50, 0.6, 1.8)
+  slope[7] <- -1.2
+  ease[7] <- -2
+  slope[20] <- 0
+  ease[20] <- -2
+  skill <- as.vector(scale(exam1$score))
+  letters4 <- c("A", "B", "C", "D")
+  pretend$bank <- lapply(1:50, function(q) list(
+    id = 7000 + q, question_type = "multiple_choice_question",
+    question_text = sprintf("<p>Practice question %02d</p>", q),
+    answers = lapply(1:4, function(i) list(
+      id = i, text = paste("Choice", letters4[i]), weight = if (i == 1) 100 else 0))))
+  chosen <- lapply(seq_len(nrow(exam1)), function(s) {
+    chance <- slope * skill[s] + ease + rlogis(50)
+    right <- rank(-chance) <= exam1$score[s]
+    wrong <- sample(2:4, 50, replace = TRUE, prob = c(0.5, 0.3, 0.2))
+    wrong[7] <- sample(2:4, 1, prob = c(0.8, 0.1, 0.1))      # B is really the right answer
+    if_else(right, 1L, wrong)
+  })
+  pretend$answers <- lapply(seq_along(chosen), function(s) list(
+    user_id = exam1$user_id[s],
+    submission_history = list(list(attempt = 1, submission_data = lapply(1:50, function(q)
+      list(question_id = 7000 + q, correct = chosen[[s]][q] == 1, answer_id = chosen[[s]][q]))))))
+  picks <- do.call(rbind, chosen)
+  pretend$statistics <- lapply(1:50, function(q) list(
+    id = as.character(7000 + q), question_type = "multiple_choice_question",
+    question_text = pretend$bank[[q]]$question_text,
+    answers = lapply(1:4, function(i) list(
+      text = paste("Choice", letters4[i]), correct = i == 1, responses = sum(picks[, q] == i)))))
+})
+
 # ---- A pretend Canvas ----
 
 pretend$canvas <- list(
@@ -105,7 +143,24 @@ pretend$canvas <- list(
     message("Practice: no message was really sent.")
     lapply(threads, function(ids) list(participants = lapply(ids, function(i) list(id = i))))
   },
-  create_announcement = function(...) message("Practice: nothing was really posted.")
+  create_announcement = function(...) message("Practice: nothing was really posted."),
+  get_course_quizzes = function(course_id)
+    tibble(id = 501, title = "Exam 1", assignment_id = 1001, allowed_attempts = 1),
+  do_query = function(endpoint, ...) {
+    found <- switch(paste(endpoint, collapse = "/"),
+      "courses/12345/assignments/1001/submissions" = pretend$answers,
+      "courses/12345/quizzes/501" = list(id = 501, title = "Exam 1", question_count = 50),
+      "courses/12345/quizzes/501/groups" = list(quiz_groups = list(list(
+        id = 1, name = "All questions", pick_count = 50, assessment_question_bank_id = 60))),
+      "courses/12345/quizzes/501/questions" = list(),
+      "courses/12345/quizzes/501/statistics" = list(quiz_statistics = list(list(
+        question_statistics = pretend$statistics))),
+      "question_banks/60" = list(id = 60, title = "Practice question bank"),
+      "question_banks/60/questions" = pretend$bank,
+      stop("The practice course doesn't have this."))
+    structure(list(content = charToRaw(as.character(jsonlite::toJSON(found, auto_unbox = TRUE))),
+                   headers = list()), class = "response")
+  }
 )
 
 # Stands in for entering a score in Canvas, such as

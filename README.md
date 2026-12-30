@@ -18,6 +18,12 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
   results side by side before you choose.
 - Find makeups by date. Curve them all, or only the ones you excuse.
 
+**Exam questions** (Classic Quizzes)
+- See how hard each question was and whether it separates stronger students from weaker
+  ones, with a list of those to check for a wrong answer key or confusing wording.
+- Fit an item response theory (IRT) model if 200 or more students took the exam.
+- Back up an exam, its question banks, and the answer key.
+
 **Final grades**
 - Variable exam weights: each student's best exam can count most and the
   worst least. Or give each exam a fixed weight, use a plain average, or drop the
@@ -82,6 +88,8 @@ and start again from a fresh copy of `course-example.R`.
    install.packages(c("dplyr", "tibble", "readr", "readxl", "httr", "keyring", "remotes", "testthat"))
    remotes::install_github("daranzolin/rcanvas")
    ```
+
+   The IRT model also needs `install.packages("mirt")`.
 
 3. **Get a Canvas token.** Email canvas@uh.edu and ask for a Canvas API token.
    Say what it's for and whether you need to upload grades. When it arrives,
@@ -155,7 +163,7 @@ GitHub issues.
 
 ## Testing, issues, and pull requests
 
-This code has been tested extensively: more than 200 automated checks, tens of
+This code has been tested extensively: more than 250 automated checks, tens of
 thousands of made-up students, a comparison with the grades of a real course of 590,
 and real grade uploads and announcements in a Canvas development course. Sending real
 messages hasn't been tested yet. Every course is different, so check a few grades by

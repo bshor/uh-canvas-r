@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Boris Shor">
-<meta name="dcterms.date" content="2026-12-29">
+<meta name="dcterms.date" content="2026-12-30">
 
 <title>Running a UH course with Canvas and R</title>
 <style>
@@ -2240,6 +2240,12 @@ vertical-align: -.125em;
   <li><a href="#decide-how-to-treat-makeups" id="toc-decide-how-to-treat-makeups" class="nav-link" data-scroll-target="#decide-how-to-treat-makeups">Decide how to treat makeups</a></li>
   <li><a href="#compare-groups" id="toc-compare-groups" class="nav-link" data-scroll-target="#compare-groups">Compare groups</a></li>
   </ul></li>
+  <li><a href="#check-your-exam-questions" id="toc-check-your-exam-questions" class="nav-link" data-scroll-target="#check-your-exam-questions">Check your exam questions</a>
+  <ul class="collapse">
+  <li><a href="#see-how-each-question-did" id="toc-see-how-each-question-did" class="nav-link" data-scroll-target="#see-how-each-question-did">See how each question did</a></li>
+  <li><a href="#use-an-irt-model-for-a-big-class" id="toc-use-an-irt-model-for-a-big-class" class="nav-link" data-scroll-target="#use-an-irt-model-for-a-big-class">Use an IRT model for a big class</a></li>
+  <li><a href="#back-up-an-exam" id="toc-back-up-an-exam" class="nav-link" data-scroll-target="#back-up-an-exam">Back up an exam</a></li>
+  </ul></li>
   <li><a href="#send-grades-to-canvas" id="toc-send-grades-to-canvas" class="nav-link" data-scroll-target="#send-grades-to-canvas">Send grades to Canvas</a>
   <ul class="collapse">
   <li><a href="#hold-a-grade-back" id="toc-hold-a-grade-back" class="nav-link" data-scroll-target="#hold-a-grade-back">Hold a grade back</a></li>
@@ -2282,7 +2288,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 29, 2026</p>
+      <p class="date">December 30, 2026</p>
     </div>
   </div>
   
@@ -2771,6 +2777,127 @@ vertical-align: -.125em;
 <p>Don’t share results for very small groups, because they can identify a student.</p>
 </section>
 </section>
+<section id="check-your-exam-questions" class="level1">
+<h1>Check your exam questions</h1>
+<p>You can see how each question did, and find ones with a wrong answer key or confusing wording, before you choose a curve. <strong>This works with Classic Quizzes only</strong>, not New Quizzes or paper exams, and it only reads from Canvas.</p>
+<section id="see-how-each-question-did" class="level2">
+<h2 class="anchored" data-anchor-id="see-how-each-question-did">See how each question did</h2>
+<p>Download the answers. It can take a few minutes for a big class, so <code>workflow.R</code> saves them for later:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>exam1_answers <span class="ot">&lt;-</span> <span class="fu">get_answers</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1&quot;</span>, students)</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>questions <span class="ot">&lt;-</span> <span class="fu">analyze_questions</span>(exam1_answers)</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>questions <span class="sc">|&gt;</span></span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(check <span class="sc">!=</span> <span class="st">&quot;&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(question, percent_correct, discrimination, check)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 5 × 4
+  question             percent_correct discrimination check               
+  &lt;chr&gt;                          &lt;dbl&gt;          &lt;dbl&gt; &lt;chr&gt;               
+1 Practice question 07            36.5          -0.41 check the answer key
+2 Practice question 20            34.5          -0.11 check the answer key
+3 Practice question 12            83.5           0.06 weak                
+4 Practice question 16            94.5           0.06 weak                
+5 Practice question 33            82             0.09 weak                </code></pre>
+</div>
+</div>
+<p><code>percent_correct</code> is how many got it right. <code>discrimination</code> shows whether students who did well on the rest of the exam also did well on this question. It runs from -1 to 1:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Discrimination</th>
+<th><code>check</code> says</th>
+<th>What it suggests</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Below 0</td>
+<td>check the answer key</td>
+<td>Stronger students missed it more. The key may be wrong, or the wording may mislead.</td>
+</tr>
+<tr class="even">
+<td>0 to 0.1</td>
+<td>weak</td>
+<td>It hardly separates stronger students from weaker ones.</td>
+</tr>
+<tr class="odd">
+<td>Above 0.2</td>
+<td></td>
+<td>It’s working as you’d want.</td>
+</tr>
+</tbody>
+</table>
+<p><code>check</code> also says “very hard” when under 25% got it right.</p>
+<p>The practice exam has two bad questions. Question 07 has the wrong answer key, and everyone is guessing on question 20. The table also has the answer in the key and the wrong answer chosen most. For question 07, most students chose B, which is really right:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>questions <span class="sc">|&gt;</span> <span class="fu">select</span>(question, percent_correct, answer, top_wrong) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 3 × 4
+  question             percent_correct answer   top_wrong
+  &lt;chr&gt;                          &lt;dbl&gt; &lt;chr&gt;    &lt;chr&gt;    
+1 Practice question 07            36.5 Choice A Choice B 
+2 Practice question 20            34.5 Choice A Choice B 
+3 Practice question 12            83.5 Choice A Choice B </code></pre>
+</div>
+</div>
+<p><strong>Read a question before you change anything.</strong> The <code>check</code> column is a reason to look, not a verdict:</p>
+<ul>
+<li>With few students, these numbers move a lot by chance. Questions with fewer than 30 answers are marked “too few students”.</li>
+<li>If your exam draws questions at random from banks, each question may have only a few answers, even in a big class. In a simulated class of 570 with 600 questions in the banks, fewer than half of the questions below 0 were really poor.</li>
+<li>A very easy question often has low discrimination, and that’s fine.</li>
+</ul>
+<p>Identical copies of a question count as one. Essays and questions with partial credit are left out. If a student took the exam more than once, only the first attempt counts.</p>
+</section>
+<section id="use-an-irt-model-for-a-big-class" class="level2">
+<h2 class="anchored" data-anchor-id="use-an-irt-model-for-a-big-class">Use an IRT model for a big class</h2>
+<p>Item response theory (IRT) estimates how hard each question is and how good each student is at the same time. It also shows how sure you can be about each question. It needs one more package:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">&quot;mirt&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>irt <span class="ot">&lt;-</span> <span class="fu">fit_irt</span>(exam1_answers)</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>irt <span class="sc">|&gt;</span> <span class="fu">select</span>(question, slope, low, high, difficulty) <span class="sc">|&gt;</span> <span class="fu">slice</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>, <span class="dv">49</span><span class="sc">:</span><span class="dv">50</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 5
+  question             slope   low  high difficulty
+  &lt;chr&gt;                &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;      &lt;dbl&gt;
+1 Practice question 07 -0.88 -1.28 -0.48      NA   
+2 Practice question 20 -0.16 -0.47  0.15      NA   
+3 Practice question 50  1.6   0.94  2.26      -1.38
+4 Practice question 34  1.61  1.06  2.16      -0.14</code></pre>
+</div>
+</div>
+<ul>
+<li><code>slope</code> is how sharply a question separates students. Near 0 is poor, and below 0 is a reason to check the answer key. <code>low</code> and <code>high</code> are its 95% interval, so a wide one means you can’t be sure.</li>
+<li><code>difficulty</code> is the ability a student needs for an even chance of getting it right. 0 is the average student in your class, and most students are between -2 and 2. It’s blank when the slope is too flat for it to mean much.</li>
+</ul>
+<p>A question whose whole interval is below 0 is the strongest case for checking the key:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(irt, high <span class="sc">&lt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(question, slope, low, high, answer, top_wrong)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 6
+  question             slope   low  high answer   top_wrong
+  &lt;chr&gt;                &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;    &lt;chr&gt;    
+1 Practice question 07 -0.88 -1.28 -0.48 Choice A Choice B </code></pre>
+</div>
+</div>
+<p>This is the two-parameter logistic model. It stops with a message if fewer than 200 students took the exam, because in simulations the estimates from 60 to 100 students were much less accurate. It leaves out questions with fewer than 30 answers. You can change these limits with <code>min_students</code> and <code>min_answers</code>.</p>
+<p>In the same simulations, IRT and <code>discrimination</code> ranked questions about equally well. The main thing IRT adds is the interval, so in a smaller class you aren’t missing much. Neither one changes any grades.</p>
+</section>
+<section id="back-up-an-exam" class="level2">
+<h2 class="anchored" data-anchor-id="back-up-an-exam">Back up an exam</h2>
+<p>This saves the exam’s settings, its questions, and the answer key, including every question in the banks it draws from:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">back_up_exam</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1&quot;</span>, course<span class="sc">$</span>folder)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Open <code>questions.csv</code> to read them. The <code>.json</code> files hold everything Canvas sent. R warns you if Canvas left anything out. Pictures aren’t included, and <strong>Canvas can’t import these files</strong>, so treat this as a record, not a way to restore an exam. Keep it private, because it has the answers.</p>
+</section>
+</section>
 <section id="send-grades-to-canvas" class="level1">
 <h1>Send grades to Canvas</h1>
 <p>Curved grades go in their own column, so the original scores stay as they are. In Canvas, first:</p>
@@ -2780,8 +2907,8 @@ vertical-align: -.125em;
 </ol>
 <p>Preview the upload, using the new column’s name:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(exam1)</span>
-<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(exam1)</span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>Course 12345, assignment 1010, Exam 1 curved: 200 new, 0 changed, 0 unchanged.
 Grades run from 45.2 to 100.</code></pre>
@@ -2808,12 +2935,12 @@ Grades run from 45.2 to 100.</code></pre>
 </div>
 <p>It lists the grades it would send, with the course, the column’s name, and the lowest and highest grade, and sends nothing. It warns you about grades above 100. If that looks right, send them:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade,</span>
-<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>              <span class="at">dry_run =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>grade,</span>
+<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>              <span class="at">dry_run =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>It stops with an error if Canvas doesn’t confirm every grade. Look over the whole column in the Gradebook, and only then let students see it. This shows every student in <code>ready</code> their grade, not just the ones you changed:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 1 curved&quot;</span>, ready<span class="sc">$</span>user_id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>You can run the upload again after a correction. Only grades that differ from Canvas are sent, and replacing a grade also needs <code>overwrite = TRUE</code>. Once a student’s grade is posted, they see a correction right away.</p>
 <p><strong>Every upload leaves a record.</strong> The old and new grades, and whether Canvas confirmed each one, are saved in a dated file in <code>data/uploads</code>. If an upload fails partway, that file shows what was meant to be sent.</p>
@@ -2827,14 +2954,14 @@ Grades run from 45.2 to 100.</code></pre>
 <p>Download the students and gradebook again first, so late scores and new students are included.</p>
 <p>Then set <code>closed</code> to <code>TRUE</code> in <code>course.R</code> for every exam and assignment that’s over, including makeups and extensions. <strong>Blank scores then count as zero.</strong> Until you do, anyone with a blank score has no final grade. Here is the same change for the example:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>other_work<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>exams<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a>course<span class="sc">$</span>other_work<span class="sc">$</span>closed <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Extra credit is optional: a table of PeopleSoft IDs and points added to the final grade.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>extra <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">student_id =</span> <span class="fu">c</span>(<span class="st">&quot;0000001&quot;</span>, <span class="st">&quot;0000002&quot;</span>), <span class="at">points =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fl">0.5</span>))</span>
-<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
-<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>final <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, extra, final, letter) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb56"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a>extra <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">student_id =</span> <span class="fu">c</span>(<span class="st">&quot;0000001&quot;</span>, <span class="st">&quot;0000002&quot;</span>), <span class="at">points =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fl">0.5</span>))</span>
+<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
+<span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a>final <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, extra, final, letter) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 5 × 6
   student      exams other extra final letter
@@ -2853,14 +2980,14 @@ Grades run from 45.2 to 100.</code></pre>
 </ul>
 <p>A missed exam now counts as zero. Look at those students before you finish:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, missed <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, missed, exams, final, letter)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, missed <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, missed, exams, final, letter)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 5
   student      missed exams final letter
   &lt;chr&gt;         &lt;int&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt; 
 1 Student, 009      1  65.9  61.2 D-    </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(final<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb60"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a><span class="fu">letter_table</span>(final<span class="sc">$</span>letter, course<span class="sc">$</span>scale)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 13 × 3
    letter     n percent
@@ -2882,7 +3009,7 @@ Grades run from 45.2 to 100.</code></pre>
 </div>
 <p>Students with unresolved work have no final grade yet. Student 012’s syllabus quiz is marked excused in Canvas. An excused quiz is simply left out of an average, but this is the only syllabus quiz, so there’s nothing left to average:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, <span class="fu">is.na</span>(final)) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, final)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="fu">filter</span>(final, <span class="fu">is.na</span>(final)) <span class="sc">|&gt;</span> <span class="fu">select</span>(student, exams, other, final)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 4
   student      exams other final
@@ -2893,10 +3020,10 @@ Grades run from 45.2 to 100.</code></pre>
 <p>Settle each one, then download again. If the work should count, enter a score in Canvas. <strong>Don’t just remove the excuse:</strong> the blank score would become a zero. If the student really is exempt, work out that grade by hand under your syllabus, because this project doesn’t reweight around excused work. Then list the student under <code>on_hold</code> in <code>course.R</code>, so you can send everyone else’s, and enter that one grade in Canvas yourself. Uploads and the letter file are refused until every student is settled or on hold.</p>
 <p>In the practice course, <code>practice_score()</code> stands in for entering a score in Canvas. Then download again, and compute the final grades again:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">practice_score</span>(<span class="st">&quot;0000012&quot;</span>, <span class="st">&quot;Syllabus quiz&quot;</span>, <span class="dv">18</span>)</span>
-<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> rcanvas<span class="sc">::</span><span class="fu">get_course_gradebook</span>(course<span class="sc">$</span>id)</span>
-<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
-<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(final<span class="sc">$</span>final))   <span class="co"># 0, so everyone has a final grade</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a><span class="fu">practice_score</span>(<span class="st">&quot;0000012&quot;</span>, <span class="st">&quot;Syllabus quiz&quot;</span>, <span class="dv">18</span>)</span>
+<span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a>gradebook <span class="ot">&lt;-</span> rcanvas<span class="sc">::</span><span class="fu">get_course_gradebook</span>(course<span class="sc">$</span>id)</span>
+<span id="cb64-3"><a href="#cb64-3" aria-hidden="true" tabindex="-1"></a>final <span class="ot">&lt;-</span> <span class="fu">grade_course</span>(students, gradebook, course, <span class="at">extra_credit =</span> extra)</span>
+<span id="cb64-4"><a href="#cb64-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(final<span class="sc">$</span>final))   <span class="co"># 0, so everyone has a final grade</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 0</code></pre>
 </div>
@@ -2905,7 +3032,7 @@ Grades run from 45.2 to 100.</code></pre>
 <h2 class="anchored" data-anchor-id="explain-one-grade">Explain one grade</h2>
 <p>When a student asks how you got their grade, or to check one by hand, use their PeopleSoft ID:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb56"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="fu">explain_grade</span>(<span class="st">&quot;0000004&quot;</span>, students, gradebook, course, extra)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a><span class="fu">explain_grade</span>(<span class="st">&quot;0000004&quot;</span>, students, gradebook, course, extra)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 9 × 6
   part            raw score counts points note     
@@ -2927,9 +3054,9 @@ Grades run from 45.2 to 100.</code></pre>
 <h2 class="anchored" data-anchor-id="send-the-final-grades">Send the final grades</h2>
 <p>Make a second column for final grades, set up like the exam column and called “Final grade” here, and preview the upload. Send and post it in the same steps as the exam grades. Tell students which total counts, because Canvas also shows its own. Finally, write the letter grades to a file of PeopleSoft IDs and letters:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(final)</span>
-<span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Final grade&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>final)   <span class="co"># preview only</span></span>
-<span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write_letters</span>(final, <span class="fu">file.path</span>(course<span class="sc">$</span>folder, <span class="st">&quot;letters.csv&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a>ready <span class="ot">&lt;-</span> <span class="fu">not_held</span>(final)</span>
+<span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a><span class="fu">upload_grades</span>(course<span class="sc">$</span>id, <span class="st">&quot;Final grade&quot;</span>, ready<span class="sc">$</span>user_id, ready<span class="sc">$</span>final)   <span class="co"># preview only</span></span>
+<span id="cb68-3"><a href="#cb68-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write_letters</span>(final, <span class="fu">file.path</span>(course<span class="sc">$</span>folder, <span class="st">&quot;letters.csv&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
@@ -2937,8 +3064,8 @@ Grades run from 45.2 to 100.</code></pre>
 <h1>Find students who may need help</h1>
 <p><code>at_risk()</code> lists students with a low exam average, missed exams, a low average on quizzes and other work, or missed quizzes. Run it any time: it uses only what’s been graded or closed so far.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb59"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a>risk <span class="ot">&lt;-</span> <span class="fu">at_risk</span>(students, gradebook, course)</span>
-<span id="cb59-2"><a href="#cb59-2" aria-hidden="true" tabindex="-1"></a>risk <span class="sc">|&gt;</span> <span class="fu">select</span>(student, reason) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a>risk <span class="ot">&lt;-</span> <span class="fu">at_risk</span>(students, gradebook, course)</span>
+<span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a>risk <span class="sc">|&gt;</span> <span class="fu">select</span>(student, reason) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 5 × 2
   student      reason                                                      
@@ -2952,12 +3079,12 @@ Grades run from 45.2 to 100.</code></pre>
 </div>
 <p>The full table also has each student’s averages and how many exams and quizzes they missed. By default it flags averages below 64 and two or more missed. Change any of those, or use <code>NULL</code> to turn one off:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a><span class="fu">at_risk</span>(students, gradebook, course, <span class="at">exam_below =</span> <span class="dv">70</span>, <span class="at">missed_exams =</span> <span class="dv">1</span>,</span>
-<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">work_below =</span> <span class="cn">NULL</span>, <span class="at">missed_work =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb71"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="fu">at_risk</span>(students, gradebook, course, <span class="at">exam_below =</span> <span class="dv">70</span>, <span class="at">missed_exams =</span> <span class="dv">1</span>,</span>
+<span id="cb71-2"><a href="#cb71-2" aria-hidden="true" tabindex="-1"></a>        <span class="at">work_below =</span> <span class="cn">NULL</span>, <span class="at">missed_work =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Mark each quiz <code>closed</code> in <code>course.R</code> once it’s over. <strong>Until then, a blank score isn’t counted as missed.</strong> To see who hasn’t done one assignment, closed or not, use <code>not_scored()</code>:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="fu">not_scored</span>(students, gradebook, <span class="st">&quot;Quiz 1&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a><span class="fu">not_scored</span>(students, gradebook, <span class="st">&quot;Quiz 1&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 4
   user_id student      student_id status       
@@ -2974,8 +3101,8 @@ Grades run from 45.2 to 100.</code></pre>
 <h2 class="anchored" data-anchor-id="message-some-students">Message some students</h2>
 <p><code>send_message()</code> writes to students through the Canvas Inbox. Suppose you want to reach everyone who has no Exam 2 grade yet. Find them first, and check the list. It can also include students whose exam is excused or waiting to be graded:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 2&quot;</span>, <span class="fu">is.na</span>(grade))</span>
-<span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="sc">|&gt;</span> <span class="fu">select</span>(user_id, student, exam, grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="ot">&lt;-</span> <span class="fu">filter</span>(exams, exam <span class="sc">==</span> <span class="st">&quot;Exam 2&quot;</span>, <span class="fu">is.na</span>(grade))</span>
+<span id="cb74-2"><a href="#cb74-2" aria-hidden="true" tabindex="-1"></a>no_exam2 <span class="sc">|&gt;</span> <span class="fu">select</span>(user_id, student, exam, grade)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 4
   user_id student      exam   grade
@@ -2985,9 +3112,9 @@ Grades run from 45.2 to 100.</code></pre>
 </div>
 <p>Then preview the message, which lists each recipient by name:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a><span class="fu">send_message</span>(course<span class="sc">$</span>id, no_exam2<span class="sc">$</span>user_id,</span>
-<span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a>             <span class="at">subject =</span> <span class="st">&quot;Exam 2 makeup&quot;</span>,</span>
-<span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a>             <span class="at">body =</span> <span class="st">&quot;I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="fu">send_message</span>(course<span class="sc">$</span>id, no_exam2<span class="sc">$</span>user_id,</span>
+<span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>             <span class="at">subject =</span> <span class="st">&quot;Exam 2 makeup&quot;</span>,</span>
+<span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a>             <span class="at">body =</span> <span class="st">&quot;I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>To 1 student.
 Subject: Exam 2 makeup
@@ -3016,8 +3143,8 @@ I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?</code></pre>
 <h2 class="anchored" data-anchor-id="post-an-announcement">Post an announcement</h2>
 <p><code>post_announcement()</code> reaches everyone in the course. The text is HTML, so put each paragraph between <code>&lt;p&gt;</code> and <code>&lt;/p&gt;</code>:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="fu">post_announcement</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 2 grades&quot;</span>,</span>
-<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;&lt;p&gt;Exam 2 grades are posted.&lt;/p&gt;&lt;p&gt;The median was 81.&lt;/p&gt;&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb80"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a><span class="fu">post_announcement</span>(course<span class="sc">$</span>id, <span class="st">&quot;Exam 2 grades&quot;</span>,</span>
+<span id="cb80-2"><a href="#cb80-2" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;&lt;p&gt;Exam 2 grades are posted.&lt;/p&gt;&lt;p&gt;The median was 81.&lt;/p&gt;&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p><strong>Canvas has no draft announcements.</strong> With <code>dry_run = FALSE</code>, it’s posted at once, and students may be notified. To schedule it instead, add a Houston time, such as <code>post_at = &quot;2027-04-01 09:00&quot;</code>. You can then check, edit, or delete it in Canvas before it goes out.</p>
 </section>
@@ -3113,10 +3240,22 @@ I don&#39;t have an Exam 2 score for you yet. Do you need a makeup?</code></pre>
 <td>Check <code>exam_weights</code>, <code>exam_share</code>, and <code>work_shares</code>.</td>
 </tr>
 <tr class="odd">
+<td>“No Classic Quiz is named”</td>
+<td>Use the exam’s exact name in Canvas. New Quizzes and paper exams can’t be analyzed or backed up this way.</td>
+</tr>
+<tr class="even">
+<td>“This backup is incomplete”</td>
+<td>Canvas refused some questions. You may not have access to that bank, or the course may have ended.</td>
+</tr>
+<tr class="odd">
+<td>“this model needs”</td>
+<td>The class, or the number of answers for each question, is too small for IRT. Use <code>analyze_questions()</code>.</td>
+</tr>
+<tr class="even">
 <td>“The gradebook is empty”</td>
 <td>The course may have ended in Canvas. Use the copy you saved earlier, or check the course ID and download again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Every grade is <code>NA</code></td>
 <td>Nobody has a score yet, or an assignment’s name in <code>course.R</code> is wrong.</td>
 </tr>

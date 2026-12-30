@@ -32,6 +32,19 @@ letter_table(exam1$letter, course$scale)
 compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
                scale = course$scale, rule = course$curve_rule)
 
+# How did each question do? This works for Classic Quizzes, and can take a few minutes
+# for a big class. Read the ones with something under `check` before you set the curve.
+exam1_answers <- get_answers(course$id, "Exam 1", students)
+saveRDS(exam1_answers, file.path(course$folder, "exam1-answers.rds"))
+questions <- analyze_questions(exam1_answers)
+filter(questions, check != "")
+
+# For 200 students or more. It needs install.packages("mirt").
+# fit_irt(exam1_answers)
+
+# Keep a copy of the exam, with its question banks and answer key.
+back_up_exam(course$id, "Exam 1", course$folder)
+
 # ---- 3. Send curved exam grades ----
 
 # First, in Canvas, create a published 100-point assignment with "No Submission"

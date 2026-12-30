@@ -418,6 +418,110 @@ exams |>
 
 Don't share results for very small groups, because they can identify a student.
 
+# Check your exam questions
+
+You can see how each question did, and find ones with a wrong answer key or confusing
+wording, before you choose a curve. **This works with Classic Quizzes only**, not New
+Quizzes or paper exams, and it only reads from Canvas.
+
+## See how each question did
+
+Download the answers. It can take a few minutes for a big class, so `workflow.R` saves
+them for later:
+
+```{r}
+exam1_answers <- get_answers(course$id, "Exam 1", students)
+questions <- analyze_questions(exam1_answers)
+questions |>
+  filter(check != "") |>
+  select(question, percent_correct, discrimination, check)
+```
+
+`percent_correct` is how many got it right. `discrimination` shows whether students who
+did well on the rest of the exam also did well on this question. It runs from -1 to 1:
+
+| Discrimination | `check` says | What it suggests |
+|---|---|---|
+| Below 0 | check the answer key | Stronger students missed it more. The key may be wrong, or the wording may mislead. |
+| 0 to 0.1 | weak | It hardly separates stronger students from weaker ones. |
+| Above 0.2 | | It's working as you'd want. |
+
+`check` also says "very hard" when under 25% got it right.
+
+The practice exam has two bad questions. Question 07 has the wrong answer key, and
+everyone is guessing on question 20. The table also has the answer in the key and the
+wrong answer chosen most. For question 07, most students chose B, which is really right:
+
+```{r}
+questions |> select(question, percent_correct, answer, top_wrong) |> head(3)
+```
+
+**Read a question before you change anything.** The `check` column is a reason to look,
+not a verdict:
+
+- With few students, these numbers move a lot by chance. Questions with fewer than 30
+  answers are marked "too few students".
+- If your exam draws questions at random from banks, each question may have only a few
+  answers, even in a big class. In a simulated class of 570 with 600 questions in the
+  banks, fewer than half of the questions below 0 were really poor.
+- A very easy question often has low discrimination, and that's fine.
+
+Identical copies of a question count as one. Essays and questions with partial credit are
+left out. If a student took the exam more than once, only the first attempt counts.
+
+## Use an IRT model for a big class
+
+Item response theory (IRT) estimates how hard each question is and how good each student
+is at the same time. It also shows how sure you can be about each question. It needs one
+more package:
+
+```{r}
+#| eval: false
+install.packages("mirt")
+```
+
+```{r}
+irt <- fit_irt(exam1_answers)
+irt |> select(question, slope, low, high, difficulty) |> slice(1:2, 49:50)
+```
+
+- `slope` is how sharply a question separates students. Near 0 is poor, and below 0 is a
+  reason to check the answer key. `low` and `high` are its 95% interval, so a wide one
+  means you can't be sure.
+- `difficulty` is the ability a student needs for an even chance of getting it right.
+  0 is the average student in your class, and most students are between -2 and 2. It's
+  blank when the slope is too flat for it to mean much.
+
+A question whose whole interval is below 0 is the strongest case for checking the key:
+
+```{r}
+filter(irt, high < 0) |> select(question, slope, low, high, answer, top_wrong)
+```
+
+This is the two-parameter logistic model. It stops with a message if fewer than 200
+students took the exam, because in simulations the estimates from 60 to 100 students were
+much less accurate. It leaves out questions with fewer than 30 answers. You can change
+these limits with `min_students` and `min_answers`.
+
+In the same simulations, IRT and `discrimination` ranked questions about equally well. The
+main thing IRT adds is the interval, so in a smaller class you aren't missing much.
+Neither one changes any grades.
+
+## Back up an exam
+
+This saves the exam's settings, its questions, and the answer key, including every
+question in the banks it draws from:
+
+```{r}
+#| eval: false
+back_up_exam(course$id, "Exam 1", course$folder)
+```
+
+Open `questions.csv` to read them. The `.json` files hold everything Canvas sent. R warns
+you if Canvas left anything out. Pictures aren't included, and **Canvas can't import these
+files**, so treat this as a record, not a way to restore an exam. Keep it private, because
+it has the answers.
+
 # Send grades to Canvas
 
 Curved grades go in their own column, so the original scores stay as they are.
@@ -674,6 +778,9 @@ goes further.
 | "Not active students" | An ID isn't an active student in this course. Use `user_id`, not the PeopleSoft ID. |
 | "Couldn't confirm the message" | Look in your Canvas Inbox before sending again, so nobody gets it twice. |
 | "add up to 1" | Check `exam_weights`, `exam_share`, and `work_shares`. |
+| "No Classic Quiz is named" | Use the exam's exact name in Canvas. New Quizzes and paper exams can't be analyzed or backed up this way. |
+| "This backup is incomplete" | Canvas refused some questions. You may not have access to that bank, or the course may have ended. |
+| "this model needs" | The class, or the number of answers for each question, is too small for IRT. Use `analyze_questions()`. |
 | "The gradebook is empty" | The course may have ended in Canvas. Use the copy you saved earlier, or check the course ID and download again. |
 | Every grade is `NA` | Nobody has a score yet, or an assignment's name in `course.R` is wrong. |
 
