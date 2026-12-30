@@ -1,0 +1,268 @@
+---
+title: "Running a UH course with Canvas and R"
+author: "Boris Shor"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    mathjax: null
+  pdf_document:
+    toc: true
+    latex_engine: xelatex
+geometry: margin=1in
+colorlinks: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = "..")
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+```
+
+This guide takes one course from setup to final grades. The students and scores
+are made up, but the tables are real output from the functions in this project.
+Steps that contact Canvas are shown without being run.
+
+You need basic R: opening a project, running lines, and editing a file.
+
+# Set up once
+
+## Install the packages
+
+Get your own copy of the project from
+[GitHub](https://github.com/bshor/uh-canvas-r) with **Use this template**, and
+make the copy **private**. Open `uh-canvas-r.Rproj` in RStudio and run:
+
+```{r, eval=FALSE}
+install.packages(c("dplyr", "tibble", "readr", "httr", "keyring",
+                   "remotes", "testthat"))
+remotes::install_github("daranzolin/rcanvas")
+```
+
+## Get a Canvas token
+
+A token lets R act as you in Canvas. In Canvas, go to **Account > Settings > New
+Access Token**. At UH, an administrator has to approve it, and it lasts at most
+90 days. Plan for a renewal if it would expire before final grades.
+
+Run `file.edit("~/.Renviron")`, add the line below, save, and restart R:
+
+```
+CANVAS_API_KEY=your-token-here
+```
+
+Treat the token like a password. Don't put it in a script or an email.
+
+## Check the connection
+
+```{r, eval=FALSE}
+source("canvas.R")
+connect_canvas()
+rcanvas::get_course_list() |> select(id, name)
+```
+
+If you see your courses, everything works. An "Unauthorized" or 401 error means
+the token is wrong, expired, or not approved yet.
+
+# Describe your course
+
+Copy `course-example.R` to `course.R` and edit the copy. Every setting has a
+comment. You'll need the ID number of the course and of each assignment. They're
+in the web address, such as `canvas.uh.edu/courses/12345/assignments/1001`, or
+you can list them:
+
+```{r, eval=FALSE}
+rcanvas::get_assignment_list(12345) |> select(id, name, points_possible)
+```
+
+This guide uses the example settings: three exams and a syllabus quiz.
+
+```{r}
+source("canvas.R")
+source("course-example.R")
+course$exams
+```
+
+# Download students and grades
+
+```{r, eval=FALSE}
+source("canvas.R")
+source("course.R")
+connect_canvas()
+students  <- get_students(course$id)
+gradebook <- rcanvas::get_course_gradebook(course$id)
+```
+
+The first download takes a minute or two for a large class. `workflow.R` shows
+how to save it and later fetch only what changed.
+
+```{r, include=FALSE}
+set.seed(2305)
+n <- 200
+students <- tibble(user_id = 1:n, student = sprintf("Student, %03d", 1:n),
+                   student_id = sprintf("%07d", 1:n))
+ability <- rnorm(n, 0.68, 0.12)
+exam_scores <- function(id, day) tibble(
+  user_id = 1:n, assignment_id = id,
+  score = round(50 * pmin(pmax(ability + rnorm(n, 0, 0.08), 0.2), 1)),
+  submitted_at = paste0(day, "T18:00:00Z"))
+gradebook <- bind_rows(
+  exam_scores(1001, "2027-02-18"), exam_scores(1002, "2027-03-25"),
+  exam_scores(1003, "2027-04-29"),
+  tibble(user_id = 1:n, assignment_id = 1004, score = sample(14:20, n, TRUE),
+         submitted_at = "2027-01-25T18:00:00Z")) |>
+  # Student 6 takes the Exam 1 makeup; student 9 never takes Exam 2.
+  mutate(submitted_at = if_else(user_id == 6 & assignment_id == 1001,
+                                "2027-02-22T18:00:00Z", submitted_at)) |>
+  filter(!(user_id == 9 & assignment_id == 1002))
+```
+
+# Grade an exam
+
+`grade_exams()` gives one row per student per exam. `raw` is the share of points
+earned, and `grade` is the curved score out of 100.
+
+```{r}
+exams <- grade_exams(students, gradebook, course)
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))
+exam1 |> select(student, raw, grade, letter, makeup) |> head(6)
+letter_table(exam1$letter, course$scale)
+```
+
+## Choose a curve
+
+The curve is `raw + curve * sqrt(1 - raw) + plus`. `curve` helps low scores the
+most, and `plus` adds the same amount to everyone. Compare some options:
+
+```{r}
+compare_curves(exams, "Exam 1", curve = c(0, 0.1, 0.2), plus = c(0, 0.05),
+               scale = course$scale)
+```
+
+`A` is the percent of students earning an A or A-, and `DF` is the percent
+earning a D+ or lower. Put your choice in the `curve` and `plus` columns of
+`course.R`, then run `source("course.R")` and grade again. Here we make the same
+change directly:
+
+```{r}
+course$exams$curve <- 0.1
+course$exams$plus  <- 0.05
+exams <- grade_exams(students, gradebook, course)
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))
+letter_table(exam1$letter, course$scale)
+```
+
+## Excuse a makeup
+
+An exam taken after `last_day` is a makeup, and it isn't curved unless you excuse
+it. Student 006 took a makeup, so the grade matches the raw score:
+
+```{r}
+filter(exam1, makeup) |> select(student, student_id, raw, grade, excused)
+```
+
+To excuse it, add the student's PeopleSoft ID to the `excused` table in
+`course.R`, and grade again:
+
+```{r}
+course$excused <- tribble(
+  ~student_id, ~exam,
+  "0000006",   "Exam 1"
+)
+exams <- grade_exams(students, gradebook, course)
+exam1 <- filter(exams, exam == "Exam 1", !is.na(raw))
+filter(exam1, makeup) |> select(student, student_id, raw, grade, excused)
+```
+
+# Send grades to Canvas
+
+Curved grades go in their own column, so the original scores stay as they are.
+In Canvas, first:
+
+1. Create an assignment worth 100 points with the submission type **No
+   Submission**, and publish it.
+2. In the Gradebook, open that column's menu, choose **Grade Posting Policy**,
+   and pick **Manually**. Students then can't see grades until you post them.
+
+Preview the upload, using the new assignment's ID:
+
+```{r, eval=FALSE}
+upload_grades(course$id, 1010, exam1$user_id, exam1$grade)
+```
+
+It reports how many grades are new, changed, and unchanged, and sends nothing. If
+that looks right, send them, check the Gradebook, and then let students see them:
+
+```{r, eval=FALSE}
+upload_grades(course$id, 1010, exam1$user_id, exam1$grade, dry_run = FALSE)
+rcanvas::post_grades(course$id, 1010, exam1$user_id)
+```
+
+You can safely run the upload again after a correction. Only grades that differ
+from Canvas are sent.
+
+# Compute final grades
+
+Download the full gradebook and run `grade_exams()` again first. Extra credit is optional: a table of
+PeopleSoft IDs and points added to the final grade.
+
+```{r}
+extra <- tibble(student_id = c("0000001", "0000002"), points = c(1, 0.5))
+final <- grade_course(students, gradebook, exams, course, extra_credit = extra)
+final |> select(student, exams, other, extra, final, letter) |> head(5)
+```
+
+- `exams` is the exam average, weighted from each student's best exam to worst.
+- `other` is the points earned from other work. The syllabus quiz is worth 10.
+- `final` is `exams` times the exam share (0.90 here), plus `other` and `extra`.
+
+A missed exam counts as zero. Look at those students before you finish:
+
+```{r}
+filter(final, missed > 0) |> select(student, missed, exams, final, letter)
+letter_table(final$letter, course$scale)
+```
+
+Check a few students by hand. Then upload the `final` column as you did the exam
+grades, and write the letter grades to a file of PeopleSoft IDs and letters:
+
+```{r, eval=FALSE}
+upload_grades(course$id, 1011, final$user_id, final$final)
+write_letters(final, file.path(course$folder, "letters.csv"))
+```
+
+# Do more with rcanvas
+
+`recipes.R` has short examples you can adapt. **They have no preview: lines
+marked WRITES act as soon as you run them.** For instance, this messages a
+student and a TA in one shared thread:
+
+```{r, eval=FALSE}
+rcanvas::create_conversation(
+  c(111, 222), subject = "Makeup exam", body = "You're all set for Friday.",
+  course_id = course$id, group_conversation = TRUE
+)
+```
+
+Other examples cover announcements, extra time on quizzes, individual due dates,
+and calling the Canvas API directly. The
+[rcanvas tour](https://daranzolin.github.io/rcanvas/articles/rcanvas-tour.html)
+goes further.
+
+# When something goes wrong
+
+| You see | What to do |
+|---|---|
+| Unauthorized, or 401 | Your token is wrong, expired, or not approved. Get a new one, update `.Renviron`, and restart R. |
+| "Set CANVAS_API_KEY" | R can't find the token. Check `.Renviron` and restart R. |
+| "is a quiz" | Upload to a separate 100-point column, not the quiz itself. |
+| "Publish ... first" | Canvas accepts grades only for published assignments. |
+| "Grade Posting Policy" | Set the column to post manually, so students don't see grades early. |
+| "must add up to 1" | Check `exam_weights`, `exam_share`, and the `other_work` shares. |
+| Every grade is 0 | Check the assignment IDs in `course.R`. |
+
+# Protect student records
+
+Rosters and grades are covered by FERPA. Git ignores `course.R`, the `data/`
+folder, and common data files, so they stay on your computer. Keep it that way,
+and never post student records in a GitHub issue.

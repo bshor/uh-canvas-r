@@ -9,6 +9,10 @@ API, built on [rcanvas](https://github.com/daranzolin/rcanvas). It can:
 - write a file of PeopleSoft IDs and letter grades
 - message students, post announcements, and set accommodations (`recipes.R`)
 
+**New here? Start with the guide:** [PDF](guide/guide.pdf), or
+[HTML](guide/guide.html) (download it and open it in your browser). It takes a
+made-up class from setup to final grades.
+
 | File | What it's for |
 |---|---|
 | `course-example.R` | Your settings: exams, dates, weights, letter scale. Copy it to `course.R`. |
@@ -79,3 +83,6 @@ that, and don't paste student records into GitHub issues.
 
 `testthat::test_dir("tests")` checks the arithmetic and the upload safeguards
 with made-up students. It never contacts Canvas.
+
+To rebuild the guide after changing `guide/guide.Rmd` (the PDF needs LaTeX):
+`rmarkdown::render("guide/guide.Rmd", "all")`.
