@@ -1,15 +1,38 @@
 # uh-canvas-r
 
 A small R toolkit for running a University of Houston course through the Canvas
-API, built on [rcanvas](https://github.com/daranzolin/rcanvas). It can:
+API, built on [rcanvas](https://github.com/daranzolin/rcanvas).
 
-- download your roster and gradebook
-- curve exams, weight them from best to worst, and compute final grades
-- send grades back to Canvas, with a preview first
-- write a file of PeopleSoft IDs and letter grades
-- message students, post announcements, and set accommodations (`recipes.R`)
+## Major features
 
-**New here? Start with the guide:** [PDF](guide/guide.pdf), or
+**Students and scores**
+- Download your roster and gradebook from Canvas. Later refreshes fetch only
+  what changed.
+- Match Canvas, PeopleSoft, and CougarNet IDs, and add the AccessUH roster.
+
+**Exams**
+- Compare several curves side by side before you choose one.
+- Treat makeups separately, and curve only the ones you excuse.
+
+**Final grades**
+- **Variable exam weights:** each student's best exam can count most and the
+  worst least. Equal weights give a plain average, and a last weight of 0 drops
+  the lowest exam.
+- Combine exams with other graded work and extra credit, on your own letter scale.
+- Hold back a final grade when work is still unresolved, instead of guessing.
+
+**Sending grades**
+- Preview every upload before anything changes in Canvas. Replacing existing
+  grades takes a separate step, and each upload is confirmed.
+- Write a file of PeopleSoft IDs and letter grades.
+
+**Beyond grades**
+- Examples for messaging students, posting announcements, and setting
+  accommodations (`recipes.R`).
+
+## Start here
+
+**Read the guide:** [PDF](guide/guide.pdf), or
 [HTML](guide/guide.html) (download it and open it in your browser). It takes a
 made-up class from setup to final grades. It also explains Canvas, PeopleSoft,
 and CougarNet IDs, and what the AccessUH roster adds.
