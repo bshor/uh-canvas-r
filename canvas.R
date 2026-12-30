@@ -246,7 +246,10 @@ letter_grade <- function(score, scale) {
   c("F", names(scale))[findInterval(score, scale) + 1]
 }
 
-# Grade out of 100. The curve applies only where `use_curve` is TRUE. With any
+# Rounds a tie up, so 63.995 becomes 64.00. R's own round() can go either way.
+round_up <- function(x, digits) floor(x * 10^digits + 0.5 + 1e-7) / 10^digits
+
+# Grade out of 100, to one decimal. The curve applies only where `use_curve` is TRUE. With any
 # curve, a zero stays a zero and nothing goes above 100.
 exam_grade <- function(raw, use_curve, curve, plus, rule = NULL) {
   if (is.null(rule)) rule <- curve_score
@@ -256,7 +259,7 @@ exam_grade <- function(raw, use_curve, curve, plus, rule = NULL) {
          all(is.finite(curved[on])) && all(curved[on] >= 0),
        paste("curve_rule must return one number, 0 or higher, for each score.",
              "If it divides by curve or plus, set that above 0 for every exam."))
-  round(100 * if_else(on, pmin(curved, 1), raw), 1)
+  round_up(100 * pmin(if_else(on, curved, raw), 1), 1)
 }
 
 # One row per student per exam. Once an exam is closed, a student who never took it
@@ -370,7 +373,7 @@ grade_course <- function(students, gradebook, course, extra_credit = NULL) {
     left_join(select(extra_credit, student_id, extra = points), by = "student_id") |>
     mutate(
       extra = coalesce(extra, 0),
-      final = round(exams * course$exam_share + other + extra, 2),
+      final = round_up(exams * course$exam_share + other + extra, 2),
       letter = letter_grade(final, course$scale),
       on_hold = student_id %in% course$on_hold
     )
@@ -428,13 +431,13 @@ at_risk <- function(students, gradebook, course, exam_below = 64, missed_exams =
   none <- select(students, user_id)
   exams <- if (!has_exams(course)) mutate(none, exams = NA_real_, missed_exams = 0L) else
     grade_exams(students, gradebook, course) |>
-      summarize(exams = round(average_exams(grade, course, so_far = TRUE), 1),
+      summarize(exams = average_exams(grade, course, so_far = TRUE),
                 missed_exams = sum(missed), .by = user_id)
   work <- if (!has_work(course)) mutate(none, work = NA_real_, missed_work = 0L) else {
     all_work <- grade_work(students, gradebook, course)
     averages <- filter(all_work, !is.na(raw)) |>
       average_work(course) |>
-      summarize(work = round(sum(average * share) / sum(share), 1), .by = user_id)
+      summarize(work = sum(average * share) / sum(share), .by = user_id)
     summarize(all_work, missed_work = sum(missed), .by = user_id) |>
       left_join(averages, by = "user_id")
   }
@@ -456,7 +459,10 @@ at_risk <- function(students, gradebook, course, exam_below = 64, missed_exams =
          paste("missed quizzes and other work:", found$missed_work))
   )
   found |>
-    mutate(reason = apply(reasons, 1, function(x) paste(x[!is.na(x)], collapse = "; "))) |>
+    mutate(
+      reason = apply(reasons, 1, function(x) paste(x[!is.na(x)], collapse = "; ")),
+      exams = round(exams, 1), work = round(work, 1)
+    ) |>
     filter(reason != "") |>
     arrange(desc(missed_exams + missed_work), exams)
 }

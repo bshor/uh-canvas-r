@@ -40,6 +40,13 @@ test_that("the curve raises scores and stays within bounds", {
   expect_equal(curve_score(0.64, 0.2, 0.05), 0.81)
 })
 
+test_that("ties round up, and exams stop at 100", {
+  expect_equal(round_up(c(63.995, 93.995, 63.994, 0.05 * 1279.9), 2), c(64, 94, 63.99, 64))
+  over <- change(2, 1001, score = 52)                 # an unexcused, uncurved makeup
+  expect_warning(exams <- grade_exams(students, over, course), "above max")
+  expect_equal(exams$grade[4], 100)
+})
+
 test_that("letters change exactly at the cutoffs", {
   expect_equal(letter_grade(c(100, 94, 93.99, 90, 61, 60.99, 0), course$scale),
                c("A", "A", "A-", "A-", "D-", "F", "F"))
@@ -458,7 +465,7 @@ test_that("a course can have only exams, or no exams", {
   course$exam_share <- 1
   course$other_work <- course$work_shares <- NULL
   final <- quiet(grade_course(students, gradebook, course))
-  expect_equal(final$final, round(final$exams, 2))
+  expect_equal(final$final, round_up(final$exams, 2))
   expect_equal(nrow(quiet(at_risk(students, gradebook, course, exam_below = 101))), 3)
 
   quizzes <- with_quizzes
@@ -485,6 +492,8 @@ test_that("at_risk gives reasons, and each cutoff can be changed or turned off",
   expect_equal(nrow(quiet(at_risk(students, quiz_book, with_quizzes, 0, 1))), 1)
   expect_equal(quiet(at_risk(students, quiz_book, with_quizzes, 0, 1))$missed_work, 0)
   expect_error(at_risk(students, quiz_book, with_quizzes, exam_below = "D"), "one number")
+  near <- at_risk(students, change(1, 1004, score = 12.79), course, NULL, NULL, 64, NULL)
+  expect_true(1 %in% near$user_id)                            # 63.95 is below 64
 })
 
 test_that("not_scored says why there's no score", {

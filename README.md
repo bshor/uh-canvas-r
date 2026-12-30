@@ -111,9 +111,15 @@ Then open `workflow.R` and start at the top.
   `curve_unexcused_makeups` to `FALSE`.
 - **Missed work** counts as zero once you set `closed` to `TRUE` for it in
   `course.R`. Until then, the student has no final grade.
-- **Unresolved work** gives no final grade, instead of a zero: anything Canvas
-  shows as excused, waiting to be graded, or resubmitted. Settle it in Canvas and
-  download again.
+- **Unresolved work** gives no final grade, instead of a zero: an excused exam, or
+  anything waiting to be graded or resubmitted. Settle it in Canvas and download
+  again. An exam or quiz that nobody has a score for is unresolved too, even if it's
+  closed, in case its name is wrong.
+- **Quizzes and other work:** an excused quiz is left out, and then the lowest are
+  dropped from what remains. If nothing remains, the grade is unresolved.
+- **Above 100:** exams stop at 100. Quizzes don't, so bonus points count.
+- **Rounding:** each exam grade is rounded to one decimal before it's weighted, and the
+  final grade to two. Ties round up.
 - **Final grade:** weighted exams, plus other work, plus any extra credit
   points, rounded to two decimals.
 
